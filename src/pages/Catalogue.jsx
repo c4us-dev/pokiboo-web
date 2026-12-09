@@ -282,7 +282,8 @@ function FormProduit({ prod, cats, prods, biz, onFermer, onEnregistre }) {
     const corps = {
       productName: nom,
       productDescription: f.description.trim(),
-      productQrCode: f.code.trim(),
+      // Vide → null : le serveur refuse deux codes-barres identiques, même vides, dans un business.
+      productQrCode: f.code.trim() || null,
       productPrice: prix,
       prixAchat: achat ?? 0,
       categoryId: f.categorieId,
