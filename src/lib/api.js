@@ -10,6 +10,9 @@ export class ApiError extends Error {
 
 /** Message lisible à partir d'une réponse d'erreur du serveur (texte ou JSON). */
 function messageErreur(data, status) {
+  const brut = typeof data === 'string' ? data : JSON.stringify(data ?? '');
+  if (brut.includes('uk_product_qrcode')) return 'Ce code-barres est déjà utilisé par un autre produit.';
+  if (brut.includes('uk_product_name_category')) return 'Un produit porte déjà ce nom dans cette catégorie.';
   if (data && typeof data === 'object') return data.message || data.error || `Erreur ${status}`;
   if (typeof data === 'string' && data.trim() && data.length < 300 && !data.trim().startsWith('<')) return data.trim();
   if (status === 0) return 'Serveur injoignable. Vérifiez votre connexion.';
