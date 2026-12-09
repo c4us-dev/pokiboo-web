@@ -1,0 +1,94 @@
+/** Appels à l'API Pokiboo, repris de l'application mobile (mêmes routes, mêmes formats). */
+import { api, enc, liste } from './api';
+
+const multipart = (champs) => {
+  const fd = new FormData();
+  Object.entries(champs).forEach(([k, v]) => fd.append(k, v));
+  return fd;
+};
+
+// ------------------------------------------------------------------ comptes
+export const comptes = {
+  connexion: (identifier, password) => api('/user/login', { method: 'POST', body: { identifier, password } }),
+  inscrire: (utilisateur, { codeStructure } = {}) =>
+    api(`/user${codeStructure ? `?codeStructure=${enc(codeStructure)}` : ''}`, { method: 'POST', body: utilisateur }),
+  emailLibre: async (email) => (await api(`/user/check-email?email=${enc(email)}`))?.available !== false,
+  telephoneLibre: async (phone) => (await api(`/user/check-phone?phone=${enc(phone)}`))?.available !== false,
+  premierPin: (id, oldPassword, newPassword) =>
+    api(`/user/change-password/${id}`, { method: 'PATCH', body: { oldPassword, newPassword } }),
+  changerPin: (id, oldPassword, newPassword) =>
+    api(`/user/reset-password/${id}`, { method: 'PATCH', body: { oldPassword, newPassword } }),
+  pinOublie: (identifier) => api('/user/forgot-password', { method: 'POST', body: { identifier } }),
+  equipe: async (idStructure) => liste(await api(`/user/users/${enc(idStructure)}`)),
+  modifier: (id, donnees) => api(`/user/update/${id}`, { method: 'PUT', body: donnees }),
+  activer: (id, actif) => api(`/user/${actif ? 'enable' : 'disable'}/${id}`, { method: 'PATCH' }),
+};
+
+// ------------------------------------------------------------------ business (structures)
+export const business = {
+  duUtilisateur: async (userId) => liste(await api(`/structure/user/${enc(userId)}`)),
+  lire: (id) => api(`/structure/${enc(id)}`),
+  creer: (userId, donnees) => api(`/structure?userId=${enc(userId)}`, { method: 'POST', body: donnees }),
+  nomPris: async (nom) => {
+    try {
+      return (await api(`/structure/exists?nom=${enc(nom.trim())}`)) === true;
+    } catch {
+      return false;
+    }
+  },
+  modifier: (id, donnees) => api(`/structure/${enc(id)}`, { method: 'PUT', body: multipart({ structure: JSON.stringify(donnees) }) }),
+  photo: (id, fichier) => api('/structure/photo', { method: 'PUT', body: multipart({ id, file: fichier }) }),
+  changerPlan: (id, plan) => api(`/structure/update-plan?id=${enc(id)}&plan=${enc(plan)}`, { method: 'PUT' }),
+  types: async () => liste(await api('/typestructure')),
+  villes: async () => liste(await api('/villestructure')),
+  plans: async () => liste(await api('/souscriptions')),
+};
+
+// ------------------------------------------------------------------ catalogue
+export const categories = {
+  duBusiness: async (id) => liste(await api(`/category/structure/${enc(id)}`)),
+  creer: (d) => api('/category', { method: 'POST', body: { ...d, isActive: true, deleted: false } }),
+  modifier: (id, d) => api(`/category/${id}`, { method: 'PUT', body: d }),
+  supprimer: (id) => api(`/category/${id}`, { method: 'DELETE' }),
+  photo: (id, fichier) => api('/category/photo', { method: 'PUT', body: multipart({ id, file: fichier }) }),
+  activer: (id, active) => api(`/category/updateStatus/${id}`, { method: 'PATCH', body: { active } }),
+};
+
+export const produits = {
+  duBusiness: async (id) => liste(await api(`/product/structure/${enc(id)}`)),
+  creer: (d) => api('/product', { method: 'POST', body: d }),
+  modifier: (id, d) => api(`/product/${id}`, { method: 'PUT', body: d }),
+  supprimer: (id) => api(`/product/${id}`, { method: 'DELETE' }),
+  photo: (id, fichier) => api('/product/photo', { method: 'PUT', body: multipart({ id, file: fichier }) }),
+  activer: (id, active) => api(`/product/updateStatus/${id}`, { method: 'PATCH', body: { active } }),
+  entreeStock: (productQrCode, codeStructure, quantity) =>
+    api('/product/stock-entry', { method: 'POST', body: { productQrCode, codeStructure, quantity } }),
+  /** Ajustement par identifiant (quantité négative = ajout), comme l'écran d'alertes mobile. */
+  ajusterStock: (productId, deductQuantity) =>
+    api('/product/update-stock', { method: 'POST', body: { productId, deductQuantity } }),
+  enAlerte: async (id) => liste(await api(`/product/status/low-stock/${enc(id)}`)),
+};
+
+// ------------------------------------------------------------------ ventes
+export const ventes = {
+  creer: (commande) => api('/command', { method: 'POST', body: commande }),
+  duBusiness: async (id) => liste(await api(`/command/structure/${enc(id)}`)),
+  annuler: (id) => api(`/command/${enc(id)}/cancel`, { method: 'PUT' }),
+  regler: (id, amountPaid, paymentMethod) =>
+    api(`/command/settle/${enc(id)}`, { method: 'PUT', body: { amountPaid, paymentMethod } }),
+};
+
+// ------------------------------------------------------------------ tableau de bord et dépenses
+export const stats = {
+  resume: (date, code) => api(`/command/dashboard/summary?date=${date}&code=${enc(code)}`),
+  modesPaiement: (date, code) => api(`/command/stats/payment-methods?date=${date}&code=${enc(code)}`),
+  parVendeur: async (code) => liste(await api(`/command/structure/${enc(code)}/sales-by-user`)),
+  ventesDuMois: (code, mois) => api(`/command/structure/${enc(code)}/monthly-daily-sales?period=${mois}`),
+  depensesDuMois: (code, mois) => api(`/depense/structure/${enc(code)}/monthly-daily-expenses?period=${mois}`),
+};
+
+export const depenses = {
+  duBusiness: async (code) => liste(await api(`/depense/structure/${enc(code)}`)),
+  creer: (d) => api('/depense', { method: 'POST', body: d }),
+  supprimer: (id) => api(`/depense/${id}`, { method: 'DELETE' }),
+};

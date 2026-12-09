@@ -1,0 +1,155 @@
+import { useState } from 'react';
+import { Copy, MessageCircle, UserPlus, Users } from 'lucide-react';
+import { comptes } from '../lib/services';
+import { utilisateur } from '../lib/modeles';
+import { session } from '../lib/session';
+import { EnTete } from '../ui/Coque';
+import { useToast } from '../ui/toast';
+import { Bouton, Carte, Chargement, Champ, Erreur, Fenetre, Pastille, Saisie, Vide, useConfirmation, useDonnees } from '../ui/kit';
+
+const PROFILS = [
+  { valeur: 'Vente', aide: 'Caisse, ventes et consultation du stock.' },
+  { valeur: 'Gestionnaire de stock', aide: 'Catalogue, entrées de stock, tableau de bord.' },
+  { valeur: 'Administrateur', aide: 'Tout, y compris l’équipe et l’annulation des ventes.' },
+];
+
+export default function Equipe({ biz }) {
+  const notifier = useToast();
+  const [confirmer, fenetreConfirmation] = useConfirmation();
+  const moi = session.get();
+  const { donnees, chargement, erreur, recharger, setDonnees } = useDonnees(async () => (await comptes.equipe(biz.id)).map(utilisateur), [biz.id]);
+  const [ajout, setAjout] = useState(false);
+  const [acces, setAcces] = useState(null);
+  const liste = [...(donnees || [])].sort((a, b) => Number(b.actif) - Number(a.actif) || a.nom.localeCompare(b.nom, 'fr'));
+
+  const basculer = async (u) => {
+    if (u.actif && !(await confirmer({ titre: `Désactiver ${u.nom} ?`, texte: "Cette personne ne pourra plus se connecter. Vous pourrez la réactiver à tout moment.", action: 'Désactiver', danger: true }))) return;
+    try {
+      await comptes.activer(u.id, !u.actif);
+      setDonnees((l) => l.map((x) => (x.id === u.id ? { ...x, actif: !u.actif } : x)));
+      notifier(u.actif ? `${u.nom} est désactivé.` : `${u.nom} est réactivé.`);
+    } catch (e) {
+      notifier(e.message, 'erreur');
+    }
+  };
+
+  return (
+    <>
+      <EnTete titre="Équipe" sousTitre={biz.limites.utilisateurs ? `${liste.filter((u) => u.actif).length} / ${biz.limites.utilisateurs} utilisateurs (plan ${biz.plan})` : 'Les personnes qui ont accès à ce business.'}>
+        <Bouton icone={UserPlus} onClick={() => setAjout(true)}>Ajouter un membre</Bouton>
+      </EnTete>
+      <Erreur message={erreur} onReessayer={recharger} />
+      <Carte>
+        {chargement && !donnees ? <Chargement /> : liste.length === 0 ? (
+          <Vide icone={Users} titre="Personne pour le moment" texte="Ajoutez vos vendeurs : ils recevront un code PIN pour se connecter." />
+        ) : (
+          <ul className="divide-y divide-line">
+            {liste.map((u) => (
+              <li key={u.id} className={`flex flex-wrap items-center gap-4 px-4 py-3 ${u.actif ? '' : 'opacity-60'}`}>
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-soft font-bold text-brand-dark">{u.nom.charAt(0).toUpperCase()}</div>
+                <div className="min-w-40 flex-1">
+                  <p className="font-semibold">{u.nom} {u.id === moi.id && <span className="text-sm font-normal text-muted">(vous)</span>}</p>
+                  <p className="text-xs text-muted">{[u.telephone, u.email, u.code].filter(Boolean).join(' · ')}</p>
+                </div>
+                <Pastille ton={/admin/i.test(u.profil) ? 'marque' : 'neutre'}>{u.profil || 'Vente'}</Pastille>
+                {u.actif ? <Pastille ton="ok">Actif</Pastille> : <Pastille ton="danger">Désactivé</Pastille>}
+                {u.id !== moi.id && !/super/i.test(u.profil) && (
+                  <Bouton petit variante={u.actif ? 'secondaire' : 'primaire'} onClick={() => basculer(u)}>{u.actif ? 'Désactiver' : 'Réactiver'}</Bouton>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Carte>
+      <NouveauMembre ouverte={ajout} biz={biz} onFermer={() => setAjout(false)} onCree={(infos) => { setAjout(false); setAcces(infos); recharger(); }} />
+      <PartageAcces acces={acces} biz={biz} onFermer={() => setAcces(null)} />
+      {fenetreConfirmation}
+    </>
+  );
+}
+
+const pinAleatoire = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 10000).padStart(4, '0');
+
+function NouveauMembre({ ouverte, biz, onFermer, onCree }) {
+  const [f, setF] = useState({ nom: '', telephone: '', email: '', profil: 'Vente' });
+  const [chargement, setChargement] = useState(false);
+  const [erreur, setErreur] = useState('');
+  const maj = (k) => (e) => setF({ ...f, [k]: e.target.value });
+
+  const valider = async (e) => {
+    e.preventDefault();
+    const telephone = f.telephone.replace(/\s/g, '');
+    const email = f.email.trim().toLowerCase();
+    if (f.nom.trim().length < 2) return setErreur('Indiquez le nom.');
+    if (telephone.replace(/\D/g, '').length < 8) return setErreur('Numéro de téléphone invalide.');
+    if (!biz.code) return setErreur("Code du business introuvable : rouvrez le business depuis « Mes business ».");
+    setChargement(true);
+    setErreur('');
+    try {
+      if (!(await comptes.telephoneLibre(telephone))) throw new Error('Ce numéro est déjà utilisé par un autre compte.');
+      if (email && !(await comptes.emailLibre(email))) throw new Error('Cette adresse e-mail est déjà utilisée.');
+      const pin = pinAleatoire();
+      await comptes.inscrire(
+        { userName: f.nom.trim(), userPhone: telephone, userPassword: pin, userProfile: f.profil, ...(email ? { userEmail: email } : {}) },
+        { codeStructure: biz.code },
+      );
+      setF({ nom: '', telephone: '', email: '', profil: 'Vente' });
+      onCree({ nom: f.nom.trim(), telephone, profil: f.profil, pin });
+    } catch (err) {
+      setErreur(err.status === 400 ? "Création refusée : le nombre d'utilisateurs de votre plan est peut-être atteint." : err.message);
+    } finally {
+      setChargement(false);
+    }
+  };
+
+  return (
+    <Fenetre ouverte={ouverte} onFermer={onFermer} titre="Ajouter un membre" sousTitre="Un code PIN temporaire est créé : la personne le change à sa première connexion."
+      pied={<>
+        <Bouton variante="secondaire" onClick={onFermer}>Annuler</Bouton>
+        <Bouton type="submit" form="form-membre" chargement={chargement}>Créer l'accès</Bouton>
+      </>}>
+      <form id="form-membre" onSubmit={valider} className="space-y-4">
+        <Erreur message={erreur} />
+        <Champ label="Nom complet"><Saisie value={f.nom} onChange={maj('nom')} /></Champ>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Champ label="Téléphone" aide="Son identifiant de connexion."><Saisie type="tel" value={f.telephone} onChange={maj('telephone')} /></Champ>
+          <Champ label="E-mail (facultatif)"><Saisie type="email" value={f.email} onChange={maj('email')} /></Champ>
+        </div>
+        <fieldset>
+          <legend className="mb-2 text-sm font-semibold">Profil</legend>
+          <div className="space-y-2">
+            {PROFILS.map((p) => (
+              <label key={p.valeur} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${f.profil === p.valeur ? 'border-brand bg-brand-soft' : 'border-line hover:bg-canvas'}`}>
+                <input type="radio" name="profil" checked={f.profil === p.valeur} onChange={() => setF({ ...f, profil: p.valeur })} className="mt-1 accent-[#e0590b]" />
+                <span><span className="block text-sm font-semibold">{p.valeur}</span><span className="text-xs text-muted">{p.aide}</span></span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      </form>
+    </Fenetre>
+  );
+}
+
+function PartageAcces({ acces, biz, onFermer }) {
+  const notifier = useToast();
+  if (!acces) return null;
+  const message = `Bonjour ${acces.nom}, voici vos accès Pokiboo pour « ${biz.nom} ».\n\nIdentifiant : ${acces.telephone}\nCode PIN temporaire : ${acces.pin}\n\nVous choisirez votre propre code à la première connexion.`;
+  const numero = acces.telephone.replace(/\D/g, '');
+  const wa = `https://wa.me/${numero.length === 8 ? `226${numero}` : numero}?text=${encodeURIComponent(message)}`;
+  return (
+    <Fenetre ouverte onFermer={onFermer} titre="Accès créé ✅" sousTitre="Transmettez ces informations à la personne. Le code ne sera plus affiché ensuite."
+      pied={<Bouton onClick={onFermer}>Terminé</Bouton>}>
+      <div className="rounded-xl bg-canvas p-4 text-center">
+        <p className="text-sm text-muted">Code PIN temporaire de {acces.nom}</p>
+        <p className="num mt-1 text-4xl font-extrabold tracking-[0.3em]">{acces.pin}</p>
+      </div>
+      <div className="mt-4 grid grid-cols-2 gap-2">
+        <a href={wa} target="_blank" rel="noreferrer" className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700">
+          <MessageCircle size={16} /> WhatsApp
+        </a>
+        <Bouton variante="secondaire" icone={Copy} onClick={() => navigator.clipboard.writeText(message).then(() => notifier('Message copié.'))}>Copier</Bouton>
+      </div>
+    </Fenetre>
+  );
+}

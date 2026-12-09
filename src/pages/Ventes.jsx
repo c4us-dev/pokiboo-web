@@ -1,0 +1,208 @@
+import { useMemo, useState } from 'react';
+import { Receipt } from 'lucide-react';
+import { ventes as apiVentes } from '../lib/services';
+import { vente, STATUTS, MODES_PAIEMENT } from '../lib/modeles';
+import { fcfa, dateHeure, isoJour } from '../lib/format';
+import { estAdmin } from '../lib/session';
+import { EnTete } from '../ui/Coque';
+import { useToast } from '../ui/toast';
+import Recu from '../ui/Recu';
+import { Bouton, Carte, Chargement, Champ, Erreur, Fenetre, Liste, Pastille, Recherche, Saisie, Vide, useConfirmation, useDonnees } from '../ui/kit';
+
+const PERIODES = { jour: "Aujourd'hui", '7j': '7 jours', '30j': '30 jours', tout: 'Tout' };
+
+export default function Ventes({ biz }) {
+  const notifier = useToast();
+  const [confirmer, fenetreConfirmation] = useConfirmation();
+  const { donnees, chargement, erreur, recharger, setDonnees } = useDonnees(
+    async () => (await apiVentes.duBusiness(biz.id)).map(vente).sort((a, b) => String(b.date).localeCompare(String(a.date))),
+    [biz.id],
+  );
+  const [statut, setStatut] = useState('');
+  const [periode, setPeriode] = useState('jour');
+  const [q, setQ] = useState('');
+  const [recu, setRecu] = useState(null);
+  const [reglement, setReglement] = useState(null);
+  const gestion = estAdmin();
+
+  const dansPeriode = (v) => {
+    if (periode === 'tout') return true;
+    const d = new Date(v.date);
+    if (Number.isNaN(d.getTime())) return true;
+    if (periode === 'jour') return isoJour(d) === isoJour();
+    const jours = periode === '7j' ? 7 : 30;
+    return Date.now() - d.getTime() <= jours * 86400000;
+  };
+
+  const liste = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    return (donnees || []).filter((v) => dansPeriode(v) && (!statut || v.statut === statut)
+      && (!t || [v.id, v.client, v.telephone, v.vendeur].some((x) => String(x).toLowerCase().includes(t))));
+  }, [donnees, statut, periode, q]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const totaux = useMemo(() => {
+    const actives = (donnees || []).filter((v) => dansPeriode(v) && v.statut !== 'CANCELLED');
+    return {
+      encaisse: actives.reduce((s, v) => s + v.paye, 0),
+      credit: (donnees || []).filter((v) => v.statut === 'PENDING').reduce((s, v) => s + v.credit, 0),
+      nombre: actives.length,
+    };
+  }, [donnees, periode]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const remplacer = (brut) => setDonnees((l) => l.map((v) => (v.id === brut.id ? vente(brut) : v)));
+
+  const annuler = async (v) => {
+    const ok = await confirmer({
+      titre: 'Annuler cette vente ?',
+      texte: `La vente ${v.id} de ${fcfa(v.total)} sera annulée et les articles remis en stock.`,
+      action: 'Annuler la vente',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      remplacer(await apiVentes.annuler(v.id));
+      notifier('Vente annulée.');
+    } catch (e) {
+      notifier(e.message, 'erreur');
+    }
+  };
+
+  return (
+    <>
+      <EnTete titre="Ventes" sousTitre="Historique, crédits clients et reçus.">
+        <Bouton variante="secondaire" petit onClick={recharger}>Actualiser</Bouton>
+      </EnTete>
+
+      <div className="mb-6 grid gap-3 sm:grid-cols-3">
+        <Indicateur libelle={`Encaissé · ${PERIODES[periode].toLowerCase()}`} valeur={fcfa(totaux.encaisse)} />
+        <Indicateur libelle="Ventes" valeur={totaux.nombre} />
+        <Indicateur libelle="Crédits à recouvrer" valeur={fcfa(totaux.credit)} ton={totaux.credit > 0 ? 'attention' : ''} />
+      </div>
+
+      <Carte>
+        <div className="flex flex-wrap items-center gap-3 border-b border-line p-4">
+          <Recherche valeur={q} onChange={setQ} placeholder="Client, téléphone, n° de vente…" className="min-w-56 flex-1" />
+          <Liste value={periode} onChange={(e) => setPeriode(e.target.value)} className="w-auto">
+            {Object.entries(PERIODES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </Liste>
+          <div className="flex gap-1.5">
+            {[['', 'Toutes'], ['COMPLETED', 'Payées'], ['PENDING', 'À crédit'], ['CANCELLED', 'Annulées']].map(([k, l]) => (
+              <button key={k} type="button" onClick={() => setStatut(k)}
+                className={`rounded-full px-3 py-1.5 text-sm font-medium ${statut === k ? 'bg-ink text-white' : 'text-muted hover:bg-canvas'}`}>{l}</button>
+            ))}
+          </div>
+        </div>
+        <div className="p-4 pt-0"><Erreur message={erreur} onReessayer={recharger} /></div>
+
+        {chargement && !donnees ? <Chargement /> : liste.length === 0 ? (
+          <Vide icone={Receipt} titre="Aucune vente" texte="Aucune vente ne correspond à ces filtres." />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-muted">
+                  <th className="px-4 py-3 font-semibold">Date</th>
+                  <th className="px-4 py-3 font-semibold">Client</th>
+                  <th className="px-4 py-3 font-semibold">Articles</th>
+                  <th className="px-4 py-3 font-semibold">Paiement</th>
+                  <th className="px-4 py-3 text-right font-semibold">Montant</th>
+                  <th className="px-4 py-3 font-semibold">Statut</th>
+                  <th className="px-4 py-3" />
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {liste.map((v) => (
+                  <tr key={v.id} className="hover:bg-canvas/60">
+                    <td className="whitespace-nowrap px-4 py-3">
+                      <p className="font-medium">{dateHeure(v.date)}</p>
+                      <p className="text-xs text-muted">{v.vendeur || '—'}</p>
+                    </td>
+                    <td className="px-4 py-3">
+                      <p className="font-medium">{v.client || <span className="text-muted">Client de passage</span>}</p>
+                      {v.telephone && <p className="text-xs text-muted">{v.telephone}</p>}
+                    </td>
+                    <td className="max-w-56 px-4 py-3 text-muted">
+                      <p className="truncate">{v.lignes.map((l) => `${l.quantite}× ${l.nom}`).join(', ') || '—'}</p>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3">{v.statut === 'PENDING' && v.paye === 0 ? '—' : v.mode}</td>
+                    <td className="num whitespace-nowrap px-4 py-3 text-right">
+                      <p className="font-bold">{fcfa(v.total)}</p>
+                      {v.credit > 0 && <p className="text-xs font-medium text-amber-700">Reste {fcfa(v.credit)}</p>}
+                    </td>
+                    <td className="px-4 py-3"><Pastille ton={STATUTS[v.statut]?.ton}>{STATUTS[v.statut]?.libelle || v.statut}</Pastille></td>
+                    <td className="whitespace-nowrap px-4 py-3 text-right">
+                      <div className="flex justify-end gap-1.5">
+                        {v.statut === 'PENDING' && <Bouton petit onClick={() => setReglement(v)}>Régler</Bouton>}
+                        <Bouton petit variante="secondaire" onClick={() => setRecu(v)}>Reçu</Bouton>
+                        {gestion && v.statut !== 'CANCELLED' && <Bouton petit variante="fantome" className="text-red-700" onClick={() => annuler(v)}>Annuler</Bouton>}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Carte>
+
+      <Reglement vente={reglement} onFermer={() => setReglement(null)} onRegle={(brut) => { remplacer(brut); setReglement(null); notifier('Règlement enregistré.'); }} />
+      <Recu vente={recu} biz={biz} onFermer={() => setRecu(null)} />
+      {fenetreConfirmation}
+    </>
+  );
+}
+
+export function Indicateur({ libelle, valeur, ton, detail }) {
+  return (
+    <Carte className="p-4">
+      <p className="text-sm text-muted">{libelle}</p>
+      <p className={`num mt-1 text-2xl font-extrabold ${ton === 'attention' ? 'text-amber-700' : ton === 'ok' ? 'text-emerald-700' : ton === 'danger' ? 'text-red-700' : 'text-ink'}`}>{valeur}</p>
+      {detail && <p className="mt-1 text-xs text-muted">{detail}</p>}
+    </Carte>
+  );
+}
+
+function Reglement({ vente: v, onFermer, onRegle }) {
+  const [montant, setMontant] = useState('');
+  const [mode, setMode] = useState('Espèces');
+  const [chargement, setChargement] = useState(false);
+  const [erreur, setErreur] = useState('');
+  if (!v) return null;
+  const valeur = montant === '' ? v.credit : Number(montant.replace(/\s/g, '')) || 0;
+
+  const valider = async (e) => {
+    e.preventDefault();
+    if (valeur <= 0) return setErreur('Indiquez un montant.');
+    if (valeur > v.credit) return setErreur(`Le montant dépasse le reste dû (${fcfa(v.credit)}).`);
+    setChargement(true);
+    setErreur('');
+    try {
+      onRegle(await apiVentes.regler(v.id, valeur, mode));
+      setMontant('');
+    } catch (err) {
+      setErreur(err.message);
+    } finally {
+      setChargement(false);
+    }
+  };
+
+  return (
+    <Fenetre ouverte onFermer={onFermer} titre="Régler un crédit" sousTitre={`${v.client || v.telephone || 'Client'} · reste dû ${fcfa(v.credit)}`}
+      pied={<>
+        <Bouton variante="secondaire" onClick={onFermer}>Retour</Bouton>
+        <Bouton type="submit" form="form-reglement" chargement={chargement}>Enregistrer</Bouton>
+      </>}>
+      <form id="form-reglement" onSubmit={valider} className="space-y-4">
+        <Erreur message={erreur} />
+        <Champ label="Montant payé" aide="Laissez vide pour solder la totalité.">
+          <Saisie inputMode="numeric" value={montant} placeholder={String(v.credit)} onChange={(e) => setMontant(e.target.value.replace(/[^\d\s]/g, ''))} />
+        </Champ>
+        <Champ label="Mode de paiement">
+          <Liste value={mode} onChange={(e) => setMode(e.target.value)}>
+            {MODES_PAIEMENT.map((m) => <option key={m}>{m}</option>)}
+          </Liste>
+        </Champ>
+      </form>
+    </Fenetre>
+  );
+}

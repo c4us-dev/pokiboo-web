@@ -1,0 +1,126 @@
+import { useState } from 'react';
+import {
+  BarChart3, Boxes, ChevronsUpDown, LogOut, Menu, Receipt, Settings, ShoppingCart, Tags, Users, Wallet, X,
+} from 'lucide-react';
+import { aller } from '../lib/router';
+import { session, estAdmin, estGestionnaire } from '../lib/session';
+import { Vignette } from './kit';
+
+const MENU = [
+  { chemin: '/caisse', libelle: 'Caisse', icone: ShoppingCart },
+  { chemin: '/ventes', libelle: 'Ventes', icone: Receipt },
+  { chemin: '/catalogue', libelle: 'Catalogue', icone: Tags, gestion: true },
+  { chemin: '/stock', libelle: 'Stock', icone: Boxes },
+  { chemin: '/tableau', libelle: 'Tableau de bord', icone: BarChart3, gestion: true },
+  { chemin: '/depenses', libelle: 'Dépenses', icone: Wallet, gestion: true },
+  { chemin: '/equipe', libelle: 'Équipe', icone: Users, admin: true },
+  { chemin: '/reglages', libelle: 'Réglages', icone: Settings },
+];
+
+export function deconnecter() {
+  session.clear();
+  aller('/connexion');
+  window.location.reload();
+}
+
+/** Mise en page de l'espace d'un business : barre latérale (repliable sur mobile) + contenu. */
+export default function Coque({ chemin, biz, children }) {
+  const [ouvert, setOuvert] = useState(false);
+  const s = session.get();
+  const gestion = estGestionnaire(s);
+  const admin = estAdmin(s);
+
+  const nav = (
+    <nav className="flex h-full flex-col">
+      <div className="flex items-center gap-2.5 px-5 py-5">
+        <img src="/pokiboo.png" alt="" className="h-9 w-9 rounded-xl" />
+        <span className="text-lg font-extrabold tracking-tight text-ink">Pokiboo</span>
+      </div>
+
+      <button type="button" onClick={() => { session.oublierBusiness(); aller('/business'); }}
+        className="mx-3 mb-4 flex items-center gap-3 rounded-xl border border-line p-2.5 text-left hover:bg-canvas">
+        <Vignette src={biz.photo} className="h-9 w-9" taille={16} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold text-ink">{biz.nom}</span>
+          <span className="block truncate text-xs text-muted">{biz.ville || 'Changer de business'}</span>
+        </span>
+        <ChevronsUpDown size={16} className="text-muted" />
+      </button>
+
+      <ul className="flex-1 space-y-0.5 px-3">
+        {MENU.filter((m) => (!m.gestion || gestion) && (!m.admin || admin)).map(({ chemin: c, libelle, icone: Icone }) => {
+          const actif = chemin === c;
+          return (
+            <li key={c}>
+              <a href={`#${c}`} onClick={() => setOuvert(false)} aria-current={actif ? 'page' : undefined}
+                className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+                  actif ? 'bg-brand-soft text-brand-dark font-semibold' : 'text-muted hover:bg-canvas hover:text-ink'
+                }`}>
+                <Icone size={18} /> {libelle}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+
+      <div className="border-t border-line p-3">
+        <div className="flex items-center gap-3 px-2 py-2">
+          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-ink text-sm font-bold text-white">
+            {(s?.nom || '?').charAt(0).toUpperCase()}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold text-ink">{s?.nom}</p>
+            <p className="truncate text-xs text-muted">{s?.profil}</p>
+          </div>
+          <button type="button" onClick={deconnecter} title="Se déconnecter" aria-label="Se déconnecter"
+            className="rounded-lg p-2 text-muted hover:bg-canvas hover:text-ink">
+            <LogOut size={18} />
+          </button>
+        </div>
+        <p className="mt-2 flex items-center justify-center gap-1.5 text-[11px] text-muted">
+          Une solution <img src="/c4us.png" alt="C4US" className="h-3.5" />
+        </p>
+      </div>
+    </nav>
+  );
+
+  return (
+    <div className="min-h-screen lg:pl-64">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-line bg-white lg:block">{nav}</aside>
+
+      {ouvert && (
+        <div className="fixed inset-0 z-40 lg:hidden">
+          <div className="absolute inset-0 bg-ink/40" onClick={() => setOuvert(false)} />
+          <aside className="absolute inset-y-0 left-0 w-72 bg-white shadow-xl">
+            <button type="button" onClick={() => setOuvert(false)} aria-label="Fermer le menu" className="absolute right-3 top-5 rounded-lg p-1.5 text-muted hover:bg-canvas">
+              <X size={18} />
+            </button>
+            {nav}
+          </aside>
+        </div>
+      )}
+
+      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-line bg-white/95 px-4 py-3 backdrop-blur lg:hidden">
+        <button type="button" onClick={() => setOuvert(true)} aria-label="Ouvrir le menu" className="rounded-lg p-1.5 hover:bg-canvas">
+          <Menu size={22} />
+        </button>
+        <span className="truncate font-bold">{biz.nom}</span>
+      </header>
+
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">{children}</main>
+    </div>
+  );
+}
+
+/** En-tête de page : titre, sous-titre et actions. */
+export function EnTete({ titre, sousTitre, children }) {
+  return (
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <h1 className="text-2xl font-extrabold tracking-tight text-ink">{titre}</h1>
+        {sousTitre && <p className="mt-1 text-sm text-muted">{sousTitre}</p>}
+      </div>
+      {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+    </div>
+  );
+}
