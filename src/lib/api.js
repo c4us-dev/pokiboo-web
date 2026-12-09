@@ -17,8 +17,9 @@ function messageErreur(data, status) {
   return `Erreur ${status}`;
 }
 
-export async function api(path, { method = 'GET', body, timeout = 20000 } = {}) {
+export async function api(path, { method = 'GET', body, timeout = 20000, token } = {}) {
   const headers = { Accept: 'application/json' };
+  if (token) headers.Authorization = `Bearer ${token}`;
   const isForm = body instanceof FormData;
   if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
 

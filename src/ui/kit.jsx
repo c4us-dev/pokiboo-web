@@ -36,7 +36,7 @@ export function Champ({ label, aide, erreur, children, className = '' }) {
 }
 
 const styleSaisie =
-  'rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-muted/70 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 disabled:bg-canvas';
+  'rounded-xl border border-line bg-white px-3.5 py-2.5 text-base sm:text-sm text-ink placeholder:text-muted/70 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 disabled:bg-canvas';
 
 /** Pleine largeur par défaut, sauf si une largeur est donnée (w-auto, w-64…). */
 const classes = (c = '') => `${styleSaisie} ${/(^|\s)w-/.test(c) ? '' : 'w-full'} ${c}`;

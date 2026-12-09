@@ -51,6 +51,8 @@ export const structure = (s = {}) => ({
   photo: url(s.structPhotoUrl, 'structure'),
   role: s.roleInStructure || '',
   actif: actif(s),
+  suspendu: s.suspendu === true,
+  motifSuspension: s.motifSuspension || '',
   finAbonnement: s.endSub || null,
   brut: s,
 });
