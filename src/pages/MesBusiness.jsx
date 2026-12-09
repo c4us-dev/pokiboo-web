@@ -11,6 +11,7 @@ import { Bouton, Carte, Chargement, Champ, ChoixPhoto, Erreur, Fenetre, Liste, P
 
 export default function MesBusiness() {
   const s = session.get();
+  const notifier = useToast();
   const { donnees, chargement, erreur, recharger } = useDonnees(() => business.duUtilisateur(s.id), [s.id]);
   const [creation, setCreation] = useState(false);
   const liste = useMemo(
@@ -20,6 +21,8 @@ export default function MesBusiness() {
   const proprietaire = String(s.profil).toLowerCase().includes('super');
 
   const ouvrir = (b) => {
+    if (b.suspendu) return notifier(`${b.nom} a été suspendu par Pokiboo. Contactez le support pour le réactiver.`, 'erreur');
+    if (!b.actif) return notifier(`${b.nom} est désactivé. Réactivez-le depuis l'application mobile.`, 'erreur');
     session.choisirBusiness(b);
     aller('/caisse');
   };
@@ -69,7 +72,7 @@ export default function MesBusiness() {
                 </div>
                 <div className="mt-4 flex flex-wrap gap-2">
                   {b.plan && <Pastille ton="marque">Plan {b.plan}</Pastille>}
-                  {!b.actif && <Pastille ton="danger">Suspendu</Pastille>}
+                  {b.suspendu ? <Pastille ton="danger">Suspendu par Pokiboo</Pastille> : !b.actif && <Pastille>Désactivé</Pastille>}
                   {b.finAbonnement && <Pastille>Jusqu'au {jour(b.finAbonnement)}</Pastille>}
                 </div>
               </button>

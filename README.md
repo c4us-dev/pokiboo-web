@@ -30,6 +30,15 @@ Côté backend, ajoutez l'adresse du site à la variable `CORS_ORIGINS`
 | Gestionnaire de stock | ✓ | ✓ | |
 | Administrateur / Super admin | ✓ | ✓ | ✓ |
 
+## Espace super-admin
+
+`#/admin` (par exemple https://pokiboo.c4uslabs.io/#/admin) : gestion des business (suspension, changement de plan),
+des plans d'abonnement, des types de business et des villes. Connexion avec le compte super-admin de la plateforme
+C4US (`SUPERADMIN_EMAIL` / `SUPERADMIN_PASSWORD` du backend). Le jeton est gardé le temps de l'onglet.
+
+Un business suspendu n'est plus utilisable sur le web ni sur l'application mobile, et son propriétaire
+ne peut pas le réactiver lui-même.
+
 ## Organisation du code
 
 - `src/lib/` : client HTTP (`api.js`), appels à l'API (`services.js`), lecture des objets (`modeles.js`), formats FCFA et dates, session.
