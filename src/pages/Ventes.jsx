@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Receipt } from 'lucide-react';
 import { ventes as apiVentes } from '../lib/services';
-import { vente, STATUTS, MODES_PAIEMENT } from '../lib/modeles';
+import { vente, STATUTS } from '../lib/modeles';
+import { useModesPaiement } from '../lib/modesPaiement';
 import { fcfa, dateHeure, isoJour } from '../lib/format';
 import { estAdmin } from '../lib/session';
 import { EnTete } from '../ui/Coque';
@@ -145,7 +146,7 @@ export default function Ventes({ biz }) {
         )}
       </Carte>
 
-      <Reglement vente={reglement} onFermer={() => setReglement(null)} onRegle={(brut) => { remplacer(brut); setReglement(null); notifier('Règlement enregistré.'); }} />
+      <Reglement biz={biz} vente={reglement} onFermer={() => setReglement(null)} onRegle={(brut) => { remplacer(brut); setReglement(null); notifier('Règlement enregistré.'); }} />
       <Recu vente={recu} biz={biz} onFermer={() => setRecu(null)} />
       {fenetreConfirmation}
     </>
@@ -162,9 +163,11 @@ export function Indicateur({ libelle, valeur, ton, detail }) {
   );
 }
 
-function Reglement({ vente: v, onFermer, onRegle }) {
+function Reglement({ biz, vente: v, onFermer, onRegle }) {
+  const { acceptes } = useModesPaiement(biz.id);
   const [montant, setMontant] = useState('');
-  const [mode, setMode] = useState('Espèces');
+  const [choix, setMode] = useState('');
+  const mode = acceptes.some((m) => m.nom === choix) ? choix : acceptes[0]?.nom || '';
   const [chargement, setChargement] = useState(false);
   const [erreur, setErreur] = useState('');
   if (!v) return null;
@@ -199,7 +202,7 @@ function Reglement({ vente: v, onFermer, onRegle }) {
         </Champ>
         <Champ label="Mode de paiement">
           <Liste value={mode} onChange={(e) => setMode(e.target.value)}>
-            {MODES_PAIEMENT.map((m) => <option key={m}>{m}</option>)}
+            {acceptes.map((m) => <option key={m.id} value={m.nom}>{m.nom}</option>)}
           </Liste>
         </Champ>
       </form>

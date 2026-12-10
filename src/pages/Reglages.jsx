@@ -1,10 +1,12 @@
-import { useState } from 'react';
-import { KeyRound, Store } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Check, KeyRound, Store, Wallet } from 'lucide-react';
 import { business, comptes } from '../lib/services';
 import { structure } from '../lib/modeles';
 import { jour } from '../lib/format';
 import { session, estAdmin } from '../lib/session';
 import { EnTete } from '../ui/Coque';
+import LogoPaiement from '../ui/LogoPaiement';
+import { apiModesPaiement, useModesPaiement } from '../lib/modesPaiement';
 import { useToast } from '../ui/toast';
 import { Bouton, Carte, Chargement, Champ, ChoixPhoto, Erreur, Liste, Pastille, Saisie, SaisiePin, Zone, useDonnees } from '../ui/kit';
 
@@ -13,9 +15,12 @@ export default function Reglages({ biz }) {
     <>
       <EnTete titre="Réglages" sousTitre={biz.nom} />
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
-        {estAdmin() ? <InfosBusiness biz={biz} /> : (
-          <Carte className="p-5 text-sm text-muted">Seuls les administrateurs peuvent modifier les informations du business.</Carte>
-        )}
+        <div className="space-y-6">
+          {estAdmin() ? <InfosBusiness biz={biz} /> : (
+            <Carte className="p-5 text-sm text-muted">Seuls les administrateurs peuvent modifier les informations du business.</Carte>
+          )}
+          <ModesPaiement biz={biz} modifiable={estAdmin()} />
+        </div>
         <div className="space-y-6">
           <Abonnement biz={biz} />
           <ChangerPin />
@@ -164,6 +169,73 @@ function ChangerPin() {
         </div>
         <Bouton type="submit" variante="sombre" chargement={chargement} className="w-full">Changer mon code</Bouton>
       </form>
+    </Carte>
+  );
+}
+
+function ModesPaiement({ biz, modifiable }) {
+  const notifier = useToast();
+  const { modes, chargement, erreur, recharger, setModes } = useModesPaiement(biz.id);
+  const [choix, setChoix] = useState(null);
+  const [enregistrement, setEnregistrement] = useState(false);
+  const [erreurEnvoi, setErreurEnvoi] = useState('');
+
+  // Repart de la liste du serveur à chaque rechargement
+  useEffect(() => setChoix(new Set(modes.filter((m) => m.disponible).map((m) => m.id))), [modes]);
+  if (!choix) return null;
+
+  const modifie = modes.some((m) => m.disponible !== choix.has(m.id));
+  const basculer = (id) => {
+    const s = new Set(choix);
+    if (s.has(id)) s.delete(id); else s.add(id);
+    setChoix(s);
+    setErreurEnvoi('');
+  };
+
+  const enregistrer = async () => {
+    if (choix.size === 0) return setErreurEnvoi('Gardez au moins un mode de paiement.');
+    setEnregistrement(true);
+    setErreurEnvoi('');
+    try {
+      setModes(await apiModesPaiement.choisir(biz.id, [...choix]));
+      notifier('Modes de paiement enregistrés.');
+    } catch (e) {
+      setErreurEnvoi(e.message);
+    } finally {
+      setEnregistrement(false);
+    }
+  };
+
+  return (
+    <Carte className="p-5">
+      <h2 className="flex items-center gap-2 font-bold"><Wallet size={18} /> Modes de paiement acceptés</h2>
+      <p className="mt-1 text-sm text-muted">
+        {modifiable ? 'Cochez ceux que vos clients peuvent utiliser : seuls ceux-ci sont proposés à la caisse, sur le web et sur l’application.'
+          : 'Proposés à la caisse. Seul un administrateur peut les modifier.'}
+      </p>
+      {erreur && !chargement && <div className="mt-3"><Erreur message={`Liste peut-être pas à jour : ${erreur}`} onReessayer={recharger} /></div>}
+      <div className="mt-4 grid gap-2 sm:grid-cols-2">
+        {modes.map((m) => {
+          const coche = choix.has(m.id);
+          return (
+            <label key={m.id} className={`flex items-center gap-3 rounded-xl border p-3 transition ${
+              coche ? 'border-brand bg-brand-soft/60' : 'border-line'} ${modifiable ? 'cursor-pointer hover:border-brand' : 'cursor-default'}`}>
+              <input type="checkbox" className="sr-only" checked={coche} disabled={!modifiable} onChange={() => basculer(m.id)} />
+              <LogoPaiement mode={m} className="h-10 w-12" />
+              <span className="min-w-0 flex-1 truncate text-sm font-semibold">{m.nom}</span>
+              <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${coche ? 'border-brand bg-brand text-white' : 'border-line bg-white'}`}>
+                {coche && <Check size={14} strokeWidth={3} />}
+              </span>
+            </label>
+          );
+        })}
+      </div>
+      {modifiable && (
+        <div className="mt-4 space-y-3">
+          <Erreur message={erreurEnvoi} />
+          <Bouton onClick={enregistrer} chargement={enregistrement} disabled={!modifie}>Enregistrer</Bouton>
+        </div>
+      )}
     </Carte>
   );
 }
