@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Banknote, Minus, Plus, ScanBarcode, ShoppingCart, Trash2, X } from 'lucide-react';
 import { categories as apiCategories, produits as apiProduits, ventes } from '../lib/services';
-import { categorie, produit, vente as lireVente, MODES_PAIEMENT } from '../lib/modeles';
+import { categorie, produit, vente as lireVente } from '../lib/modeles';
+import { estEspeces, useModesPaiement } from '../lib/modesPaiement';
+import LogoPaiement from '../ui/LogoPaiement';
 import { fcfa } from '../lib/format';
 import { session } from '../lib/session';
 import { EnTete } from '../ui/Coque';
@@ -212,7 +214,8 @@ export default function Caisse({ biz }) {
 
 function Paiement({ ouverte, onFermer, biz, panier, total, onVendu }) {
   const notifier = useToast();
-  const [mode, setMode] = useState('Espèces');
+  const { acceptes } = useModesPaiement(biz.id);
+  const [mode, setMode] = useState('');
   const [client, setClient] = useState('');
   const [telephone, setTelephone] = useState('');
   const [recu, setRecu] = useState('');
@@ -227,6 +230,11 @@ function Paiement({ ouverte, onFermer, biz, panier, total, onVendu }) {
       setRecu('');
     }
   }, [ouverte]);
+
+  // Mode choisi par défaut : le premier accepté (ou à nouveau le premier si le choix n'est plus accepté)
+  useEffect(() => {
+    if (mode !== 'CREDIT' && !acceptes.some((m) => m.nom === mode)) setMode(acceptes[0]?.nom || '');
+  }, [acceptes, mode]);
 
   const valider = async (e) => {
     e.preventDefault();
@@ -274,17 +282,18 @@ function Paiement({ ouverte, onFermer, biz, panier, total, onVendu }) {
         <Erreur message={erreur} />
         <fieldset>
           <legend className="mb-2 text-sm font-semibold">Mode de paiement</legend>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {[...MODES_PAIEMENT, 'CREDIT'].map((m) => (
-              <label key={m} className={`cursor-pointer rounded-xl border px-3 py-2.5 text-center text-sm font-semibold transition ${
-                mode === m ? (m === 'CREDIT' ? 'border-amber-500 bg-amber-50 text-amber-900' : 'border-brand bg-brand-soft text-brand-dark') : 'border-line hover:bg-canvas'}`}>
-                <input type="radio" name="mode" className="sr-only" checked={mode === m} onChange={() => setMode(m)} />
-                {m === 'CREDIT' ? 'À crédit' : m}
+          <div className="grid grid-cols-2 gap-2">
+            {[...acceptes, { id: 'CREDIT', nom: 'CREDIT' }].map((m) => (
+              <label key={m.id} className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold transition ${
+                mode === m.nom ? (m.nom === 'CREDIT' ? 'border-amber-500 bg-amber-50 text-amber-900' : 'border-brand bg-brand-soft text-brand-dark') : 'border-line hover:bg-canvas'}`}>
+                <input type="radio" name="mode" className="sr-only" checked={mode === m.nom} onChange={() => setMode(m.nom)} />
+                {m.nom !== 'CREDIT' && <LogoPaiement mode={m} className="h-7 w-9" taille={14} />}
+                <span className="min-w-0 truncate">{m.nom === 'CREDIT' ? 'À crédit' : m.nom}</span>
               </label>
             ))}
           </div>
         </fieldset>
-        {mode === 'Espèces' && (
+        {estEspeces(mode) && (
           <Champ label="Montant reçu (facultatif)" aide={montantRecu > 0 ? (montantRecu >= total ? `Monnaie à rendre : ${fcfa(montantRecu - total)}` : `Il manque ${fcfa(total - montantRecu)}`) : 'Pour calculer la monnaie à rendre.'}>
             <Saisie inputMode="numeric" value={recu} onChange={(e) => setRecu(e.target.value.replace(/[^\d\s]/g, ''))} placeholder={String(total)} />
           </Champ>

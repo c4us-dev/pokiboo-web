@@ -51,6 +51,15 @@ export const admin = {
   types: referentiel('types'),
   villes: referentiel('villes'),
   plans: referentiel('plans'),
+  modesPaiement: {
+    ...referentiel('modes-paiement'),
+    logo: (id, fichier) => {
+      const fd = new FormData();
+      fd.append('file', fichier);
+      return appel(`/modes-paiement/${enc(id)}/logo`, { method: 'PUT', body: fd });
+    },
+    retirerLogo: (id) => appel(`/modes-paiement/${enc(id)}/logo`, { method: 'DELETE' }),
+  },
   structures: {
     lister: () => appel('/structures'),
     suspendre: (id, suspendue, motif) => appel(`/structures/${enc(id)}/suspension`, { method: 'PATCH', body: { suspendue, motif } }),
