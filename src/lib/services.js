@@ -29,6 +29,9 @@ export const comptes = {
   equipe: async (idStructure) => liste(await api(`/user/users/${enc(idStructure)}`)),
   modifier: (id, donnees) => api(`/user/update/${id}`, { method: 'PUT', body: donnees }),
   activer: (id, actif) => api(`/user/${actif ? 'enable' : 'disable'}/${id}`, { method: 'PATCH' }),
+  /** Photo de profil (JPEG, PNG ou WebP) : renvoie { userPhoto }. */
+  photo: (id, fichier) => api(`/user/${enc(id)}/photo`, { method: 'PUT', body: multipart({ file: fichier }) }),
+  retirerPhoto: (id) => api(`/user/${enc(id)}/photo`, { method: 'DELETE' }),
 };
 
 // ------------------------------------------------------------------ business (structures)

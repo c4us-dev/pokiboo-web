@@ -6,7 +6,7 @@ import { fcfa, lireNombre } from '../lib/format';
 import { session, estProprietaire } from '../lib/session';
 import { EnTete } from '../ui/Coque';
 import { useToast } from '../ui/toast';
-import { Bouton, Carte, Chargement, Champ, Erreur, Fenetre, Pastille, Saisie, Vide, useConfirmation, useDonnees } from '../ui/kit';
+import { Bouton, Carte, Chargement, Champ, Erreur, Fenetre, Pastille, Saisie, Vide, useConfirmation, useDonnees, Avatar } from '../ui/kit';
 
 /** Profils proposés par Pokiboo (gérés par le super-admin), avec leur description. */
 function ChoixProfil({ valeur, onChange }) {
@@ -66,7 +66,7 @@ export default function Equipe({ biz }) {
           <ul className="divide-y divide-line">
             {liste.map((u) => (
               <li key={u.id} className={`flex flex-wrap items-center gap-4 px-4 py-3 ${u.actif ? '' : 'opacity-60'}`}>
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-soft font-bold text-brand-dark">{u.nom.charAt(0).toUpperCase()}</div>
+                <Avatar nom={u.nom} photo={u.photo} />
                 <div className="min-w-40 flex-1">
                   <p className="font-semibold">{u.nom} {u.id === moi.id && <span className="text-sm font-normal text-muted">(vous)</span>}</p>
                   <p className="text-xs text-muted">{[u.telephone, u.email, u.code].filter(Boolean).join(' · ')}</p>

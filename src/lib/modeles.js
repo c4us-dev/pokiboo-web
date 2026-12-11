@@ -35,6 +35,9 @@ export const categorie = (c = {}) => ({
   brut: c,
 });
 
+/** Adresse de la photo de profil d'un utilisateur (nom de fichier renvoyé par l'API). */
+export const photoUtilisateur = (nom) => url(nom, 'user');
+
 export const structure = (s = {}) => ({
   id: String(s.idStructure ?? s.id ?? s.structureId ?? ''),
   nom: s.nomStructure || 'Business',
@@ -97,6 +100,7 @@ export const utilisateur = (u = {}) => ({
   profil: u.userProfile || '',
   code: u.codeUser || '',
   salaire: u.salaireBase ?? null,
+  photo: url(u.userPhoto, 'user'),
   actif: (u.active ?? u.isActive ?? u.enabled ?? true) !== false,
   brut: u,
 });

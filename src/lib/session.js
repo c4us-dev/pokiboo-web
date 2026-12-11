@@ -16,6 +16,8 @@ export const session = {
   maj(partiel) {
     const s = { ...(this.get() || {}), ...partiel };
     this.set(s);
+    // Le menu (nom, photo) se met à jour sans recharger la page
+    window.dispatchEvent(new Event('pokiboo-session'));
     return s;
   },
   clear() {

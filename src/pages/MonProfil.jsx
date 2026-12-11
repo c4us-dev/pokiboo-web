@@ -1,17 +1,36 @@
-import { useState } from 'react';
-import { Banknote, HandCoins, KeyRound, LogOut, Phone, Receipt, Wallet } from 'lucide-react';
-import { monMois } from '../lib/services';
+import { useRef, useState } from 'react';
+import { Banknote, Camera, HandCoins, Loader2, LogOut, Phone, Trash2, Wallet } from 'lucide-react';
+import { comptes, monMois } from '../lib/services';
 import { fcfa, isoMois, moisLong } from '../lib/format';
 import { session } from '../lib/session';
 import { EnTete, deconnecter } from '../ui/Coque';
-import { Bouton, Carte, Chargement, Erreur, Saisie, useDonnees } from '../ui/kit';
+import { Avatar, Bouton, Carte, Chargement, Erreur, Saisie, useDonnees } from '../ui/kit';
+import { useToast } from '../ui/toast';
 
 /** Profil de l'utilisateur connecté : qui il est, et ce qui lui revient ce mois-ci (salaire de base + ristourne). */
 export default function MonProfil() {
-  const s = session.get();
+  const notifier = useToast();
+  const [s, setS] = useState(session.get);
+  const [envoi, setEnvoi] = useState(false);
+  const entree = useRef(null);
   const [mois, setMois] = useState(isoMois());
   const { donnees: m, chargement, erreur, recharger } = useDonnees(() => monMois(s.id, mois), [s.id, mois]);
-  const initiales = (s.nom || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join('');
+
+  /** Nouvelle photo (ou aucune) : enregistrée sur le serveur et dans la session. */
+  const changerPhoto = async (fichier) => {
+    setEnvoi(true);
+    try {
+      const r = fichier ? await comptes.photo(s.id, fichier) : (await comptes.retirerPhoto(s.id), { userPhoto: '' });
+      session.maj({ photo: r?.userPhoto || '' });
+      setS(session.get());
+      notifier(fichier ? 'Photo de profil enregistrée.' : 'Photo retirée.');
+    } catch (e) {
+      notifier(e.message, 'erreur');
+    } finally {
+      setEnvoi(false);
+      if (entree.current) entree.current.value = '';
+    }
+  };
 
   return (
     <>
@@ -22,7 +41,15 @@ export default function MonProfil() {
             <div className="absolute -right-10 -top-16 h-48 w-48 rounded-full bg-white/10" />
             <div className="absolute -right-24 top-4 h-48 w-48 rounded-full bg-white/10" />
             <div className="relative flex items-center gap-4">
-              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-4 border-white/90 bg-white text-xl font-extrabold text-brand-dark">{initiales}</div>
+              <button type="button" onClick={() => entree.current?.click()} disabled={envoi} title="Changer ma photo" aria-label="Changer ma photo"
+                className="group relative shrink-0 rounded-full border-4 border-white/90 bg-white">
+                <Avatar nom={s.nom} photo={s.photo} className="h-16 w-16 text-xl" />
+                <span className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-ink text-white group-hover:bg-brand-dark">
+                  {envoi ? <Loader2 size={14} className="animate-spin" /> : <Camera size={14} />}
+                </span>
+              </button>
+              <input ref={entree} type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
+                onChange={(e) => e.target.files?.[0] && changerPhoto(e.target.files[0])} />
               <div className="min-w-0">
                 <p className="truncate text-lg font-bold">{s.nom}</p>
                 <p className="truncate text-sm text-white/85">{s.profil}</p>
@@ -32,8 +59,17 @@ export default function MonProfil() {
           <ul className="divide-y divide-line text-sm">
             {s.telephone && <li className="flex items-center gap-3 px-5 py-3"><Phone size={18} className="text-muted" /> {s.telephone}</li>}
             <li>
-              <a href="#/reglages" className="flex items-center gap-3 px-5 py-3 hover:bg-canvas"><KeyRound size={18} className="text-muted" /> Changer mon code PIN</a>
+              <button type="button" onClick={() => entree.current?.click()} disabled={envoi} className="flex w-full items-center gap-3 px-5 py-3 text-left hover:bg-canvas">
+                <Camera size={18} className="text-muted" /> {s.photo ? 'Changer ma photo' : 'Ajouter une photo'}
+              </button>
             </li>
+            {s.photo && (
+              <li>
+                <button type="button" onClick={() => changerPhoto(null)} disabled={envoi} className="flex w-full items-center gap-3 px-5 py-3 text-left hover:bg-canvas">
+                  <Trash2 size={18} className="text-muted" /> Retirer ma photo
+                </button>
+              </li>
+            )}
             <li>
               <button type="button" onClick={deconnecter} className="flex w-full items-center gap-3 px-5 py-3 text-left text-red-700 hover:bg-red-50"><LogOut size={18} /> Se déconnecter</button>
             </li>
@@ -52,7 +88,6 @@ export default function MonProfil() {
           {chargement && !m ? <Chargement /> : m && (
             <>
               <ul className="divide-y divide-line">
-                <Ligne icone={Receipt} libelle="Mes ventes" valeur={`${m.nombreVentes} · ${fcfa(m.montantVentes)}`} />
                 <Ligne icone={Banknote} libelle="Salaire de base" valeur={m.salaireBase === null || m.salaireBase === undefined ? 'Non renseigné' : fcfa(m.salaireBase)} />
                 <Ligne icone={HandCoins} libelle="Ma ristourne" valeur={fcfa(m.ristourne)} pastille="bg-emerald-50 text-emerald-700" />
               </ul>

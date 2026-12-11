@@ -18,6 +18,7 @@ export default function Connexion({ onConnecte }) {
   const ouvrirSession = (u) => {
     session.set({
       id: String(u.id), nom: u.userName || '', telephone: u.userPhone || '', email: u.userEmail || '', profil: u.userProfile || '',
+      photo: u.userPhoto || '',
       // Fonctionnalités de son profil (absentes si le serveur est plus ancien : déduites du profil)
       ...(Array.isArray(u.fonctionnalites) ? { droits: u.fonctionnalites } : {}),
     });

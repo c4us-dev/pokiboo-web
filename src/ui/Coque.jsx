@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   BarChart3, Boxes, ChevronsUpDown, Gift, LogOut, Menu, Receipt, Settings, ShoppingCart, Tags, UserCircle, Users, Wallet, X,
 } from 'lucide-react';
 import { aller } from '../lib/router';
 import { session, peut } from '../lib/session';
-import { Vignette } from './kit';
+import { Vignette, Avatar } from './kit';
 
 const MENU = [
   { chemin: '/caisse', libelle: 'Caisse', icone: ShoppingCart, droit: 'CAISSE' },
@@ -28,6 +28,12 @@ export function deconnecter() {
 /** Mise en page de l'espace d'un business : barre latérale (repliable sur mobile) + contenu. */
 export default function Coque({ chemin, biz, children }) {
   const [ouvert, setOuvert] = useState(false);
+  const [, rafraichir] = useState(0);
+  useEffect(() => {
+    const maj = () => rafraichir((n) => n + 1);
+    window.addEventListener('pokiboo-session', maj);
+    return () => window.removeEventListener('pokiboo-session', maj);
+  }, []);
   const s = session.get();
 
   const nav = (
@@ -66,9 +72,7 @@ export default function Coque({ chemin, biz, children }) {
       <div className="border-t border-line p-3">
         <div className="flex items-center gap-3 px-2 py-2">
           <a href="#/profil" onClick={() => setOuvert(false)} title="Mon profil" className="flex min-w-0 flex-1 items-center gap-3 rounded-xl hover:bg-canvas">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-bold text-white">
-              {(s?.nom || '?').charAt(0).toUpperCase()}
-            </div>
+            <Avatar nom={s?.nom} photo={s?.photo} className="h-9 w-9 text-sm" />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-ink">{s?.nom}</p>
               <p className="truncate text-xs text-muted">{s?.profil}</p>
