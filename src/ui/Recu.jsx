@@ -1,4 +1,5 @@
 import { Printer } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import { fcfa, dateHeure } from '../lib/format';
 import { STATUTS } from '../lib/modeles';
 import { Bouton, Fenetre } from './kit';
@@ -18,6 +19,7 @@ export default function Recu({ vente, biz, onFermer }) {
           <p className="text-base font-bold">{biz?.nom}</p>
           {biz?.ville && <p>{biz.ville}</p>}
           {biz?.brut?.phone1Structure && <p>Tél. {biz.brut.phone1Structure}</p>}
+          <p className="mt-1 font-bold">REÇU DE VENTE</p>
         </div>
         <div className="my-3 border-t border-dashed border-ink/40" />
         <p>N° {vente.id}</p>
@@ -39,6 +41,10 @@ export default function Recu({ vente, biz, onFermer }) {
         </>}
         <p className="mt-1">Paiement : {vente.statut === 'PENDING' ? 'À crédit' : vente.mode}</p>
         {statut && vente.statut === 'CANCELLED' && <p className="font-bold">VENTE ANNULÉE</p>}
+        <div className="my-3 flex justify-center">
+          {/* Même contenu que le reçu mobile : le numéro de la vente */}
+          <QRCodeSVG value={String(vente.id)} size={96} level="M" />
+        </div>
         <div className="my-3 border-t border-dashed border-ink/40" />
         <p className="text-center">Merci de votre visite !</p>
         <p className="text-center text-[11px]">Pokiboo · Une solution C4US</p>
