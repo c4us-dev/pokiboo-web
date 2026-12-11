@@ -7,6 +7,13 @@ const multipart = (champs) => {
   return fd;
 };
 
+// ------------------------------------------------------------------ profils (gérés par le super-admin)
+export const profils = {
+  /** Profils qu'on peut donner à un membre : [{ nom, description, fonctionnalites }]. */
+  assignables: async () => liste(await api('/profil')),
+  droits: (profil) => api(`/profil/droits?profil=${enc(profil)}`),
+};
+
 // ------------------------------------------------------------------ comptes
 export const comptes = {
   connexion: (identifier, password) => api('/user/login', { method: 'POST', body: { identifier, password } }),

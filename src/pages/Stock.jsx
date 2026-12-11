@@ -3,7 +3,7 @@ import { AlertTriangle, PackagePlus, ScanBarcode } from 'lucide-react';
 import { produits as apiProduits } from '../lib/services';
 import { produit } from '../lib/modeles';
 import { fcfa, lireNombre, nombre } from '../lib/format';
-import { estGestionnaire } from '../lib/session';
+import { peut } from '../lib/session';
 import { EnTete } from '../ui/Coque';
 import { useToast } from '../ui/toast';
 import { Indicateur } from './Ventes';
@@ -21,7 +21,7 @@ export default function Stock({ biz }) {
   const [q, setQ] = useState('');
   const [entree, setEntree] = useState(null);
   const [scan, setScan] = useState(false);
-  const gestion = estGestionnaire();
+  const gestion = peut('STOCK');
 
   const tous = donnees || [];
   const ruptures = tous.filter((p) => niveau(p) === 'rupture').length;

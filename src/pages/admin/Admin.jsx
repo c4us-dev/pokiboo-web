@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Building2, Gem, LogOut, MapPin, Menu, ShieldCheck, Tags, Wallet, X } from 'lucide-react';
+import { Building2, Gem, LogOut, MapPin, Menu, ShieldCheck, Tags, UserCog, Wallet, X } from 'lucide-react';
 import { adminSession, connexionAdmin } from '../../lib/admin';
 import { aller } from '../../lib/router';
 import { Bouton, Champ, Erreur, Saisie } from '../../ui/kit';
@@ -8,10 +8,12 @@ import Structures from './Structures';
 import Plans from './Plans';
 import Referentiel from './Referentiel';
 import ModesPaiement from './ModesPaiement';
+import Profils from './Profils';
 
 const SECTIONS = [
   { chemin: '/admin', libelle: 'Business', icone: Building2, rendu: () => <Structures /> },
   { chemin: '/admin/plans', libelle: 'Plans', icone: Gem, rendu: () => <Plans /> },
+  { chemin: '/admin/profils', libelle: 'Profils et droits', icone: UserCog, rendu: () => <Profils /> },
   { chemin: '/admin/paiements', libelle: 'Modes de paiement', icone: Wallet, rendu: () => <ModesPaiement /> },
   { chemin: '/admin/types', libelle: 'Types de business', icone: Tags, rendu: () => <Referentiel genre="types" key="types" /> },
   { chemin: '/admin/villes', libelle: 'Villes', icone: MapPin, rendu: () => <Referentiel genre="villes" key="villes" /> },

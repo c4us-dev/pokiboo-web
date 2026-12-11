@@ -1,17 +1,35 @@
 import { useState } from 'react';
 import { Copy, MessageCircle, UserPlus, Users } from 'lucide-react';
-import { comptes } from '../lib/services';
+import { comptes, profils } from '../lib/services';
 import { utilisateur } from '../lib/modeles';
 import { session } from '../lib/session';
 import { EnTete } from '../ui/Coque';
 import { useToast } from '../ui/toast';
 import { Bouton, Carte, Chargement, Champ, Erreur, Fenetre, Pastille, Saisie, Vide, useConfirmation, useDonnees } from '../ui/kit';
 
-const PROFILS = [
-  { valeur: 'Vente', aide: 'Caisse, ventes et consultation du stock.' },
-  { valeur: 'Gestionnaire de stock', aide: 'Catalogue, entrées de stock, tableau de bord.' },
-  { valeur: 'Administrateur', aide: 'Tout, y compris l’équipe et l’annulation des ventes.' },
-];
+/** Profils proposés par Pokiboo (gérés par le super-admin), avec leur description. */
+function ChoixProfil({ valeur, onChange }) {
+  const { donnees, chargement, erreur, recharger } = useDonnees(profils.assignables, []);
+  const liste = donnees || [];
+  if (chargement && !donnees) return <Chargement />;
+  if (erreur) return <Erreur message={erreur} onReessayer={recharger} />;
+  return (
+    <fieldset>
+      <legend className="mb-2 text-sm font-semibold">Profil</legend>
+      <div className="space-y-2">
+        {liste.map((p) => (
+          <label key={p.nom} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${valeur === p.nom ? 'border-brand bg-brand-soft' : 'border-line hover:bg-canvas'}`}>
+            <input type="radio" name="profil" checked={valeur === p.nom} onChange={() => onChange(p.nom)} className="mt-1 accent-[#e0590b]" />
+            <span>
+              <span className="block text-sm font-semibold">{p.nom}</span>
+              {p.description && <span className="text-xs text-muted">{p.description}</span>}
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
 
 export default function Equipe({ biz }) {
   const notifier = useToast();
@@ -20,6 +38,7 @@ export default function Equipe({ biz }) {
   const { donnees, chargement, erreur, recharger, setDonnees } = useDonnees(async () => (await comptes.equipe(biz.id)).map(utilisateur), [biz.id]);
   const [ajout, setAjout] = useState(false);
   const [acces, setAcces] = useState(null);
+  const [changement, setChangement] = useState(null); // membre dont on change le profil
   const liste = [...(donnees || [])].sort((a, b) => Number(b.actif) - Number(a.actif) || a.nom.localeCompare(b.nom, 'fr'));
 
   const basculer = async (u) => {
@@ -54,7 +73,10 @@ export default function Equipe({ biz }) {
                 <Pastille ton={/admin/i.test(u.profil) ? 'marque' : 'neutre'}>{u.profil || 'Vente'}</Pastille>
                 {u.actif ? <Pastille ton="ok">Actif</Pastille> : <Pastille ton="danger">Désactivé</Pastille>}
                 {u.id !== moi.id && !/super/i.test(u.profil) && (
-                  <Bouton petit variante={u.actif ? 'secondaire' : 'primaire'} onClick={() => basculer(u)}>{u.actif ? 'Désactiver' : 'Réactiver'}</Bouton>
+                  <>
+                    <Bouton petit variante="fantome" onClick={() => setChangement(u)}>Changer de profil</Bouton>
+                    <Bouton petit variante={u.actif ? 'secondaire' : 'primaire'} onClick={() => basculer(u)}>{u.actif ? 'Désactiver' : 'Réactiver'}</Bouton>
+                  </>
                 )}
               </li>
             ))}
@@ -63,6 +85,12 @@ export default function Equipe({ biz }) {
       </Carte>
       <NouveauMembre ouverte={ajout} biz={biz} onFermer={() => setAjout(false)} onCree={(infos) => { setAjout(false); setAcces(infos); recharger(); }} />
       <PartageAcces acces={acces} biz={biz} onFermer={() => setAcces(null)} />
+      <ChangerProfil membre={changement} onFermer={() => setChangement(null)}
+        onChange={(u, profil) => {
+          setDonnees((l) => l.map((x) => (x.id === u.id ? { ...x, profil } : x)));
+          setChangement(null);
+          notifier(`${u.nom} a maintenant le profil « ${profil} ». Ses accès changent à sa prochaine ouverture de l'app.`);
+        }} />
       {fenetreConfirmation}
     </>
   );
@@ -71,7 +99,7 @@ export default function Equipe({ biz }) {
 const pinAleatoire = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 10000).padStart(4, '0');
 
 function NouveauMembre({ ouverte, biz, onFermer, onCree }) {
-  const [f, setF] = useState({ nom: '', telephone: '', email: '', profil: 'Vente' });
+  const [f, setF] = useState({ nom: '', telephone: '', email: '', profil: '' });
   const [chargement, setChargement] = useState(false);
   const [erreur, setErreur] = useState('');
   const maj = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -82,6 +110,7 @@ function NouveauMembre({ ouverte, biz, onFermer, onCree }) {
     const email = f.email.trim().toLowerCase();
     if (f.nom.trim().length < 2) return setErreur('Indiquez le nom.');
     if (telephone.replace(/\D/g, '').length < 8) return setErreur('Numéro de téléphone invalide.');
+    if (!f.profil) return setErreur('Choisissez un profil.');
     if (!biz.code) return setErreur("Code du business introuvable : rouvrez le business depuis « Mes business ».");
     setChargement(true);
     setErreur('');
@@ -93,10 +122,11 @@ function NouveauMembre({ ouverte, biz, onFermer, onCree }) {
         { userName: f.nom.trim(), userPhone: telephone, userPassword: pin, userProfile: f.profil, ...(email ? { userEmail: email } : {}) },
         { codeStructure: biz.code },
       );
-      setF({ nom: '', telephone: '', email: '', profil: 'Vente' });
+      setF({ nom: '', telephone: '', email: '', profil: '' });
       onCree({ nom: f.nom.trim(), telephone, profil: f.profil, pin });
     } catch (err) {
-      setErreur(err.status === 400 ? "Création refusée : le nombre d'utilisateurs de votre plan est peut-être atteint." : err.message);
+      setErreur(err.status === 400 && /^Erreur 400$/.test(err.message)
+        ? "Création refusée : le nombre d'utilisateurs de votre plan est peut-être atteint." : err.message);
     } finally {
       setChargement(false);
     }
@@ -115,17 +145,7 @@ function NouveauMembre({ ouverte, biz, onFermer, onCree }) {
           <Champ label="Téléphone" aide="Son identifiant de connexion."><Saisie type="tel" value={f.telephone} onChange={maj('telephone')} /></Champ>
           <Champ label="E-mail (facultatif)"><Saisie type="email" value={f.email} onChange={maj('email')} /></Champ>
         </div>
-        <fieldset>
-          <legend className="mb-2 text-sm font-semibold">Profil</legend>
-          <div className="space-y-2">
-            {PROFILS.map((p) => (
-              <label key={p.valeur} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${f.profil === p.valeur ? 'border-brand bg-brand-soft' : 'border-line hover:bg-canvas'}`}>
-                <input type="radio" name="profil" checked={f.profil === p.valeur} onChange={() => setF({ ...f, profil: p.valeur })} className="mt-1 accent-[#e0590b]" />
-                <span><span className="block text-sm font-semibold">{p.valeur}</span><span className="text-xs text-muted">{p.aide}</span></span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <ChoixProfil valeur={f.profil} onChange={(profil) => setF({ ...f, profil })} />
       </form>
     </Fenetre>
   );
@@ -149,6 +169,44 @@ function PartageAcces({ acces, biz, onFermer }) {
           <MessageCircle size={16} /> WhatsApp
         </a>
         <Bouton variante="secondaire" icone={Copy} onClick={() => navigator.clipboard.writeText(message).then(() => notifier('Message copié.'))}>Copier</Bouton>
+      </div>
+    </Fenetre>
+  );
+}
+
+function ChangerProfil({ membre, onFermer, onChange }) {
+  const [profil, setProfil] = useState('');
+  const [pour, setPour] = useState(null);
+  const [chargement, setChargement] = useState(false);
+  const [erreur, setErreur] = useState('');
+  if (membre && pour !== membre) {
+    setPour(membre);
+    setProfil(membre.profil);
+    setErreur('');
+  }
+  const enregistrer = async () => {
+    if (profil === membre.profil) return onFermer();
+    setChargement(true);
+    setErreur('');
+    try {
+      await comptes.modifier(membre.id, { userName: membre.nom, userPhone: membre.telephone, userProfile: profil });
+      onChange(membre, profil);
+    } catch (e) {
+      setErreur(e.message);
+    } finally {
+      setChargement(false);
+    }
+  };
+  return (
+    <Fenetre ouverte={!!membre} onFermer={onFermer} titre={`Profil de ${membre?.nom || ''}`}
+      sousTitre="Le profil décide des fonctionnalités auxquelles la personne a accès."
+      pied={<>
+        <Bouton variante="secondaire" onClick={onFermer}>Annuler</Bouton>
+        <Bouton chargement={chargement} onClick={enregistrer}>Enregistrer</Bouton>
+      </>}>
+      <div className="space-y-4">
+        <Erreur message={erreur} />
+        {membre && <ChoixProfil valeur={profil} onChange={setProfil} />}
       </div>
     </Fenetre>
   );

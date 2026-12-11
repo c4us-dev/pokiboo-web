@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { aller, useChemin } from './lib/router';
-import { session, estAdmin, estGestionnaire } from './lib/session';
+import { session, peut, pageDAccueil } from './lib/session';
+import { profils } from './lib/services';
 import Coque from './ui/Coque';
 import Connexion from './pages/Connexion';
 import Inscription from './pages/Inscription';
@@ -18,14 +19,15 @@ import { business } from './lib/services';
 import { structure } from './lib/modeles';
 import { useToast } from './ui/toast';
 
+/** Pages d'un business et fonctionnalité (droit du profil) qui les ouvre ; Réglages reste ouvert (code PIN). */
 const PAGES = {
-  '/caisse': { composant: Caisse },
-  '/ventes': { composant: Ventes },
-  '/stock': { composant: Stock },
-  '/catalogue': { composant: Catalogue, gestion: true },
-  '/tableau': { composant: TableauDeBord, gestion: true },
-  '/depenses': { composant: Depenses, gestion: true },
-  '/equipe': { composant: Equipe, admin: true },
+  '/caisse': { composant: Caisse, droit: 'CAISSE' },
+  '/ventes': { composant: Ventes, droit: 'VENTES_HISTORIQUE' },
+  '/catalogue': { composant: Catalogue, droit: 'CATALOGUE' },
+  '/stock': { composant: Stock, droit: 'STOCK_VOIR' },
+  '/tableau': { composant: TableauDeBord, droit: 'TABLEAU_BORD' },
+  '/depenses': { composant: Depenses, droit: 'DEPENSES' },
+  '/equipe': { composant: Equipe, droit: 'EQUIPE' },
   '/reglages': { composant: Reglages },
 };
 
@@ -35,6 +37,7 @@ export default function App() {
   const s = session.get();
   const biz = s ? session.business() : null;
   useBusinessUtilisable(chemin.startsWith('/admin') ? null : biz?.id, chemin, () => rafraichir((n) => n + 1));
+  useDroitsAJour(s && !chemin.startsWith('/admin') ? s.profil : null, () => rafraichir((n) => n + 1));
 
   if (chemin === '/admin' || chemin.startsWith('/admin/')) return <Admin chemin={chemin} />;
   if (chemin === '/inscription') return <Inscription />;
@@ -52,8 +55,8 @@ export default function App() {
     if (chemin !== '/business') aller('/business');
     return <MesBusiness />;
   }
-  if ((page.gestion && !estGestionnaire(s)) || (page.admin && !estAdmin(s))) {
-    aller('/caisse');
+  if (page.droit && !peut(page.droit, s)) {
+    aller(pageDAccueil());
     return null;
   }
   const Page = page.composant;
@@ -92,4 +95,29 @@ function useBusinessUtilisable(id, chemin, onRetire) {
       actif = false;
     };
   }, [id, chemin, visible]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+/**
+ * Le super-admin peut changer les droits d'un profil à tout moment : on les relit à l'ouverture
+ * de l'app et quand l'onglet redevient visible (sans connexion, on garde les derniers connus).
+ */
+function useDroitsAJour(profil, onChange) {
+  const [visible, setVisible] = useState(0);
+  useEffect(() => {
+    const surVisibilite = () => document.visibilityState === 'visible' && setVisible((n) => n + 1);
+    document.addEventListener('visibilitychange', surVisibilite);
+    return () => document.removeEventListener('visibilitychange', surVisibilite);
+  }, []);
+  useEffect(() => {
+    if (!profil) return;
+    let annule = false;
+    profils.droits(profil).then((r) => {
+      if (annule || !r) return;
+      const avant = JSON.stringify(session.get()?.droits);
+      session.maj({ profil: r.nom || profil, droits: r.fonctionnalites || [] });
+      if (avant !== JSON.stringify(r.fonctionnalites || [])) onChange();
+    }).catch(() => {});
+    return () => { annule = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profil, visible]);
 }

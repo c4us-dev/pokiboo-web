@@ -27,19 +27,34 @@ export const session = {
   oublierBusiness: () => localStorage.removeItem(CLE_BUSINESS),
 };
 
-/** Profils qui ont accès à la gestion (catalogue, équipe, dépenses, tableau de bord). */
-export function estGestionnaire(s = session.get()) {
-  const p = String(s?.profil || '').toLowerCase();
-  return p.includes('admin') || p.includes('gestionnaire');
+/**
+ * Fonctionnalités ouvertes par le profil de l'utilisateur (codes définis par le super-admin :
+ * CAISSE, VENTE_ANNULER, CATALOGUE…). Envoyées à la connexion, rafraîchies à l'ouverture de l'app.
+ */
+export function droits(s = session.get()) {
+  return Array.isArray(s?.droits) ? s.droits : droitsHistoriques(s?.profil);
 }
 
-/** Administrateurs : équipe, annulation des ventes, réglages du business. */
-export function estAdmin(s = session.get()) {
-  return String(s?.profil || '').toLowerCase().includes('admin');
+/** L'utilisateur a-t-il accès à cette fonctionnalité ? */
+export const peut = (code, s = session.get()) => droits(s).includes(code);
+
+/** Première page qu'ouvre le profil après le choix du business (Réglages reste toujours accessible). */
+export function pageDAccueil(s = session.get()) {
+  const ordre = [['/caisse', 'CAISSE'], ['/ventes', 'VENTES_HISTORIQUE'], ['/catalogue', 'CATALOGUE'], ['/stock', 'STOCK_VOIR'],
+    ['/tableau', 'TABLEAU_BORD'], ['/depenses', 'DEPENSES'], ['/equipe', 'EQUIPE']];
+  return ordre.find(([, d]) => peut(d, s))?.[0] || '/reglages';
 }
 
-export function estProprietaire(s = session.get()) {
-  return String(s?.profil || '').toLowerCase().includes('super');
+/** Session ouverte avant la gestion des profils : mêmes accès qu'avant, le temps du rafraîchissement. */
+function droitsHistoriques(profil) {
+  const p = String(profil || '').toLowerCase();
+  const vente = ['CAISSE', 'VENTE_CREDIT', 'VENTES_HISTORIQUE', 'CREDIT_REGLER', 'STOCK_VOIR'];
+  const gestion = [...vente, 'STOCK', 'CATALOGUE', 'DEPENSES', 'TABLEAU_BORD'];
+  const admin = [...gestion, 'VENTE_ANNULER', 'EQUIPE', 'REGLAGES'];
+  if (p.includes('super')) return [...admin, 'BUSINESS'];
+  if (p.includes('admin')) return admin;
+  if (p.includes('gestion')) return gestion;
+  return vente;
 }
 
 /** Identifiant de la structure, quel que soit le format reçu. */

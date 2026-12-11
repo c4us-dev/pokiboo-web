@@ -3,17 +3,17 @@ import {
   BarChart3, Boxes, ChevronsUpDown, LogOut, Menu, Receipt, Settings, ShoppingCart, Tags, Users, Wallet, X,
 } from 'lucide-react';
 import { aller } from '../lib/router';
-import { session, estAdmin, estGestionnaire } from '../lib/session';
+import { session, peut } from '../lib/session';
 import { Vignette } from './kit';
 
 const MENU = [
-  { chemin: '/caisse', libelle: 'Caisse', icone: ShoppingCart },
-  { chemin: '/ventes', libelle: 'Ventes', icone: Receipt },
-  { chemin: '/catalogue', libelle: 'Catalogue', icone: Tags, gestion: true },
-  { chemin: '/stock', libelle: 'Stock', icone: Boxes },
-  { chemin: '/tableau', libelle: 'Tableau de bord', icone: BarChart3, gestion: true },
-  { chemin: '/depenses', libelle: 'Dépenses', icone: Wallet, gestion: true },
-  { chemin: '/equipe', libelle: 'Équipe', icone: Users, admin: true },
+  { chemin: '/caisse', libelle: 'Caisse', icone: ShoppingCart, droit: 'CAISSE' },
+  { chemin: '/ventes', libelle: 'Ventes', icone: Receipt, droit: 'VENTES_HISTORIQUE' },
+  { chemin: '/catalogue', libelle: 'Catalogue', icone: Tags, droit: 'CATALOGUE' },
+  { chemin: '/stock', libelle: 'Stock', icone: Boxes, droit: 'STOCK_VOIR' },
+  { chemin: '/tableau', libelle: 'Tableau de bord', icone: BarChart3, droit: 'TABLEAU_BORD' },
+  { chemin: '/depenses', libelle: 'Dépenses', icone: Wallet, droit: 'DEPENSES' },
+  { chemin: '/equipe', libelle: 'Équipe', icone: Users, droit: 'EQUIPE' },
   { chemin: '/reglages', libelle: 'Réglages', icone: Settings },
 ];
 
@@ -27,8 +27,6 @@ export function deconnecter() {
 export default function Coque({ chemin, biz, children }) {
   const [ouvert, setOuvert] = useState(false);
   const s = session.get();
-  const gestion = estGestionnaire(s);
-  const admin = estAdmin(s);
 
   const nav = (
     <nav className="flex h-full flex-col">
@@ -48,7 +46,7 @@ export default function Coque({ chemin, biz, children }) {
       </button>
 
       <ul className="flex-1 space-y-0.5 px-3">
-        {MENU.filter((m) => (!m.gestion || gestion) && (!m.admin || admin)).map(({ chemin: c, libelle, icone: Icone }) => {
+        {MENU.filter((m) => !m.droit || peut(m.droit, s)).map(({ chemin: c, libelle, icone: Icone }) => {
           const actif = chemin === c;
           return (
             <li key={c}>

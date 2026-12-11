@@ -3,7 +3,7 @@ import { Check, KeyRound, Store, Wallet } from 'lucide-react';
 import { business, comptes } from '../lib/services';
 import { structure } from '../lib/modeles';
 import { jour } from '../lib/format';
-import { session, estAdmin } from '../lib/session';
+import { session, peut } from '../lib/session';
 import { EnTete } from '../ui/Coque';
 import LogoPaiement from '../ui/LogoPaiement';
 import { apiModesPaiement, useModesPaiement } from '../lib/modesPaiement';
@@ -16,10 +16,10 @@ export default function Reglages({ biz }) {
       <EnTete titre="Réglages" sousTitre={biz.nom} />
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
         <div className="space-y-6">
-          {estAdmin() ? <InfosBusiness biz={biz} /> : (
+          {peut('REGLAGES') ? <InfosBusiness biz={biz} /> : (
             <Carte className="p-5 text-sm text-muted">Seuls les administrateurs peuvent modifier les informations du business.</Carte>
           )}
-          <ModesPaiement biz={biz} modifiable={estAdmin()} />
+          <ModesPaiement biz={biz} modifiable={peut('REGLAGES')} />
         </div>
         <div className="space-y-6">
           <Abonnement biz={biz} />

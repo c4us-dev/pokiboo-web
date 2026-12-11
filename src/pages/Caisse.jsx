@@ -5,7 +5,7 @@ import { categorie, produit, vente as lireVente } from '../lib/modeles';
 import { estEspeces, useModesPaiement } from '../lib/modesPaiement';
 import LogoPaiement from '../ui/LogoPaiement';
 import { fcfa } from '../lib/format';
-import { session } from '../lib/session';
+import { session, peut } from '../lib/session';
 import { EnTete } from '../ui/Coque';
 import { useToast } from '../ui/toast';
 import Recu from '../ui/Recu';
@@ -286,7 +286,7 @@ function Paiement({ ouverte, onFermer, biz, panier, total, onVendu }) {
         <fieldset>
           <legend className="mb-2 text-sm font-semibold">Mode de paiement</legend>
           <div className="grid grid-cols-2 gap-2">
-            {[...acceptes, { id: 'CREDIT', nom: 'CREDIT' }].map((m) => (
+            {[...acceptes, ...(peut('VENTE_CREDIT') ? [{ id: 'CREDIT', nom: 'CREDIT' }] : [])].map((m) => (
               <label key={m.id} className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold transition ${
                 mode === m.nom ? (m.nom === 'CREDIT' ? 'border-amber-500 bg-amber-50 text-amber-900' : 'border-brand bg-brand-soft text-brand-dark') : 'border-line hover:bg-canvas'}`}>
                 <input type="radio" name="mode" className="sr-only" checked={mode === m.nom} onChange={() => setMode(m.nom)} />

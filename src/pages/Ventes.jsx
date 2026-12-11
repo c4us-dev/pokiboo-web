@@ -4,7 +4,7 @@ import { ventes as apiVentes } from '../lib/services';
 import { vente, STATUTS } from '../lib/modeles';
 import { useModesPaiement } from '../lib/modesPaiement';
 import { fcfa, dateHeure, isoJour } from '../lib/format';
-import { estAdmin } from '../lib/session';
+import { peut } from '../lib/session';
 import { EnTete } from '../ui/Coque';
 import { useToast } from '../ui/toast';
 import Recu from '../ui/Recu';
@@ -24,7 +24,8 @@ export default function Ventes({ biz }) {
   const [q, setQ] = useState('');
   const [recu, setRecu] = useState(null);
   const [reglement, setReglement] = useState(null);
-  const gestion = estAdmin();
+  const annulable = peut('VENTE_ANNULER');
+  const reglable = peut('CREDIT_REGLER');
 
   const dansPeriode = (v) => {
     if (periode === 'tout') return true;
@@ -133,9 +134,9 @@ export default function Ventes({ biz }) {
                     <td className="px-4 py-3"><Pastille ton={STATUTS[v.statut]?.ton}>{STATUTS[v.statut]?.libelle || v.statut}</Pastille></td>
                     <td className="whitespace-nowrap px-4 py-3 text-right">
                       <div className="flex justify-end gap-1.5">
-                        {v.statut === 'PENDING' && <Bouton petit onClick={() => setReglement(v)}>Régler</Bouton>}
+                        {reglable && v.statut === 'PENDING' && <Bouton petit onClick={() => setReglement(v)}>Régler</Bouton>}
                         <Bouton petit variante="secondaire" onClick={() => setRecu(v)}>Reçu</Bouton>
-                        {gestion && v.statut !== 'CANCELLED' && <Bouton petit variante="fantome" className="text-red-700" onClick={() => annuler(v)}>Annuler</Bouton>}
+                        {annulable && v.statut !== 'CANCELLED' && <Bouton petit variante="fantome" className="text-red-700" onClick={() => annuler(v)}>Annuler</Bouton>}
                       </div>
                     </td>
                   </tr>
