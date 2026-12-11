@@ -7,7 +7,7 @@ import { aller } from '../lib/router';
 import { jour } from '../lib/format';
 import { deconnecter } from '../ui/Coque';
 import { useToast } from '../ui/toast';
-import { Bouton, Carte, Chargement, Champ, ChoixPhoto, Erreur, Fenetre, Liste, Pastille, Saisie, Vide, Vignette, Zone, useDonnees } from '../ui/kit';
+import { Bouton, Carte, Chargement, Champ, ChoixPhoto, Erreur, Fenetre, Liste, Pastille, Saisie, Vide, Vignette, Zone, useConfirmation, useDonnees } from '../ui/kit';
 
 export default function MesBusiness() {
   const s = session.get();
@@ -19,10 +19,29 @@ export default function MesBusiness() {
     [donnees],
   );
   const proprietaire = String(s.profil).toLowerCase().includes('super');
+  const [confirmer, fenetreConfirmation] = useConfirmation();
+  const [enCours, setEnCours] = useState('');
+
+  const basculer = async (b) => {
+    const ok = await confirmer(b.actif
+      ? { titre: `Désactiver « ${b.nom} » ?`, texte: "Le business ne pourra plus être ouvert pour vendre, sur le web comme sur le mobile, jusqu'à sa réactivation. Ses données sont conservées.", action: 'Désactiver', danger: true }
+      : { titre: `Réactiver « ${b.nom} » ?`, texte: 'Le business pourra de nouveau être ouvert pour vendre.', action: 'Réactiver' });
+    if (!ok) return;
+    setEnCours(b.id);
+    try {
+      await business.activer(b.id, !b.actif);
+      notifier(b.actif ? `${b.nom} est désactivé.` : `${b.nom} est réactivé.`);
+      recharger();
+    } catch (e) {
+      notifier(e.message, 'erreur');
+    } finally {
+      setEnCours('');
+    }
+  };
 
   const ouvrir = (b) => {
     if (b.suspendu) return notifier(`${b.nom} a été suspendu par Pokiboo. Contactez le support pour le réactiver.`, 'erreur');
-    if (!b.actif) return notifier(`${b.nom} est désactivé. Réactivez-le depuis l'application mobile.`, 'erreur');
+    if (!b.actif) return notifier(proprietaire ? `${b.nom} est désactivé. Utilisez « Réactiver » pour l'ouvrir.` : `${b.nom} est désactivé. Contactez votre responsable.`, 'erreur');
     session.choisirBusiness(b);
     aller('/caisse');
   };
@@ -61,8 +80,8 @@ export default function MesBusiness() {
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {liste.map((b) => (
-              <button key={b.id} type="button" onClick={() => ouvrir(b)}
-                className="group flex flex-col rounded-2xl border border-line bg-white p-4 text-left transition hover:border-brand hover:shadow-md">
+              <div key={b.id} className={`group flex flex-col rounded-2xl border border-line bg-white transition hover:border-brand hover:shadow-md ${b.actif && !b.suspendu ? '' : 'opacity-80'}`}>
+              <button type="button" onClick={() => ouvrir(b)} className="flex flex-1 flex-col p-4 text-left">
                 <div className="flex items-center gap-3">
                   <Vignette src={b.photo} icone={Building2} className="h-14 w-14" taille={24} />
                   <div className="min-w-0">
@@ -76,11 +95,21 @@ export default function MesBusiness() {
                   {b.finAbonnement && <Pastille>Jusqu'au {jour(b.finAbonnement)}</Pastille>}
                 </div>
               </button>
+              {proprietaire && !b.suspendu && (
+                <div className="flex justify-end border-t border-line px-4 py-2">
+                  <Bouton variante="secondaire" petit chargement={enCours === b.id} onClick={() => basculer(b)}
+                    className={b.actif ? 'text-red-700' : ''}>
+                    {b.actif ? 'Désactiver' : 'Réactiver'}
+                  </Bouton>
+                </div>
+              )}
+              </div>
             ))}
           </div>
         )}
       </main>
 
+      {fenetreConfirmation}
       <NouveauBusiness ouverte={creation} onFermer={() => setCreation(false)} onCree={(b) => { recharger(); ouvrir(b); }} />
     </div>
   );
