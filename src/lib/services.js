@@ -29,6 +29,9 @@ export const comptes = {
   equipe: async (idStructure) => liste(await api(`/user/users/${enc(idStructure)}`)),
   modifier: (id, donnees) => api(`/user/update/${id}`, { method: 'PUT', body: donnees }),
   activer: (id, actif) => api(`/user/${actif ? 'enable' : 'disable'}/${id}`, { method: 'PATCH' }),
+  /** Photo de profil (JPEG, PNG ou WebP) : renvoie { userPhoto }. */
+  photo: (id, fichier) => api(`/user/${enc(id)}/photo`, { method: 'PUT', body: multipart({ file: fichier }) }),
+  retirerPhoto: (id) => api(`/user/${enc(id)}/photo`, { method: 'DELETE' }),
 };
 
 // ------------------------------------------------------------------ business (structures)
@@ -100,3 +103,14 @@ export const depenses = {
   creer: (d) => api('/depense', { method: 'POST', body: d }),
   supprimer: (id) => api(`/depense/${id}`, { method: 'DELETE' }),
 };
+
+// ------------------------------------------------------------------ fidélité (par business)
+export const fidelite = {
+  lire: (id) => api(`/fidelite/${enc(id)}`),
+  enregistrer: (id, reglages) => api(`/fidelite/${enc(id)}`, { method: 'PUT', body: reglages }),
+  clients: async (id) => liste(await api(`/fidelite/${enc(id)}/clients`)),
+  ristournes: async (id, du, au) => liste(await api(`/fidelite/${enc(id)}/ristournes?du=${du}&au=${au}`)),
+};
+
+/** Mois de l'utilisateur, toutes boutiques : ventes, ristourne, salaire de base, total (mois AAAA-MM). */
+export const monMois = (userId, mois) => api(`/fidelite/vendeur/${enc(userId)}${mois ? `?mois=${mois}` : ''}`);

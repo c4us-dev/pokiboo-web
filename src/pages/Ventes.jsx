@@ -118,6 +118,7 @@ export default function Ventes({ biz }) {
                     <td className="whitespace-nowrap px-4 py-3">
                       <p className="font-medium">{dateHeure(v.date)}</p>
                       <p className="text-xs text-muted">{v.vendeur || '—'}</p>
+                      {v.ristourne > 0 && v.statut !== 'CANCELLED' && <p className="text-xs text-emerald-700">Ristourne {fcfa(v.ristourne)}</p>}
                     </td>
                     <td className="px-4 py-3">
                       <p className="font-medium">{v.client || <span className="text-muted">Client de passage</span>}</p>

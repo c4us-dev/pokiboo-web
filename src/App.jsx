@@ -14,6 +14,8 @@ import TableauDeBord from './pages/TableauDeBord';
 import Depenses from './pages/Depenses';
 import Equipe from './pages/Equipe';
 import Reglages from './pages/Reglages';
+import Fidelite from './pages/Fidelite';
+import MonProfil from './pages/MonProfil';
 import Admin from './pages/admin/Admin';
 import { business } from './lib/services';
 import { structure } from './lib/modeles';
@@ -28,7 +30,9 @@ const PAGES = {
   '/tableau': { composant: TableauDeBord, droit: 'TABLEAU_BORD' },
   '/depenses': { composant: Depenses, droit: 'DEPENSES' },
   '/equipe': { composant: Equipe, droit: 'EQUIPE' },
+  '/fidelite': { composant: Fidelite, droit: 'REGLAGES' },
   '/reglages': { composant: Reglages },
+  '/profil': { composant: MonProfil },
 };
 
 export default function App() {

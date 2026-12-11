@@ -303,7 +303,7 @@ function Paiement({ ouverte, onFermer, biz, panier, total, onVendu }) {
         )}
         <div className="grid gap-3 sm:grid-cols-2">
           <Champ label={credit ? 'Nom du client' : 'Client (facultatif)'}><Saisie value={client} onChange={(e) => setClient(e.target.value)} /></Champ>
-          <Champ label="Téléphone du client" aide="Sert aussi aux points de fidélité."><Saisie type="tel" value={telephone} onChange={(e) => setTelephone(e.target.value)} /></Champ>
+          <Champ label="Téléphone du client"><Saisie type="tel" value={telephone} onChange={(e) => setTelephone(e.target.value)} /></Champ>
         </div>
       </form>
     </Fenetre>

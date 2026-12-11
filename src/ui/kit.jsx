@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ImagePlus, Loader2, Package, X } from 'lucide-react';
+import { photoUtilisateur } from '../lib/modeles';
 
 const variantes = {
   primaire: 'bg-brand text-white hover:bg-brand-dark disabled:bg-brand/50',
@@ -239,4 +240,16 @@ export function useDonnees(charger, deps = []) {
     };
   }, [...deps, tour]); // eslint-disable-line react-hooks/exhaustive-deps
   return { ...etat, recharger: () => setTour((t) => t + 1), setDonnees: (d) => setEtat((e) => ({ ...e, donnees: typeof d === 'function' ? d(e.donnees) : d })) };
+}
+
+/** Photo de profil ronde, ou l'initiale s'il n'y en a pas (ou si elle ne se charge pas). */
+export function Avatar({ nom, photo, className = 'h-10 w-10' }) {
+  const [echec, setEchec] = useState(false);
+  const src = photo ? photoUtilisateur(photo) : '';
+  if (src && !echec) return <img src={src} alt="" onError={() => setEchec(true)} className={`${className} shrink-0 rounded-full object-cover`} />;
+  return (
+    <div className={`${className} flex shrink-0 items-center justify-center rounded-full bg-brand font-bold text-white`}>
+      {(nom || '?').charAt(0).toUpperCase()}
+    </div>
+  );
 }

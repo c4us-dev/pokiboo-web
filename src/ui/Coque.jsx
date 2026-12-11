@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  BarChart3, Boxes, ChevronsUpDown, LogOut, Menu, Receipt, Settings, ShoppingCart, Tags, Users, Wallet, X,
+  BarChart3, Boxes, ChevronsUpDown, Gift, LogOut, Menu, Receipt, Settings, ShoppingCart, Tags, UserCircle, Users, Wallet, X,
 } from 'lucide-react';
 import { aller } from '../lib/router';
 import { session, peut } from '../lib/session';
-import { Vignette } from './kit';
+import { Vignette, Avatar } from './kit';
 
 const MENU = [
   { chemin: '/caisse', libelle: 'Caisse', icone: ShoppingCart, droit: 'CAISSE' },
@@ -14,7 +14,9 @@ const MENU = [
   { chemin: '/tableau', libelle: 'Tableau de bord', icone: BarChart3, droit: 'TABLEAU_BORD' },
   { chemin: '/depenses', libelle: 'Dépenses', icone: Wallet, droit: 'DEPENSES' },
   { chemin: '/equipe', libelle: 'Équipe', icone: Users, droit: 'EQUIPE' },
+  { chemin: '/fidelite', libelle: 'Fidélité', icone: Gift, droit: 'REGLAGES' },
   { chemin: '/reglages', libelle: 'Réglages', icone: Settings },
+  { chemin: '/profil', libelle: 'Mon profil', icone: UserCircle },
 ];
 
 export function deconnecter() {
@@ -26,6 +28,12 @@ export function deconnecter() {
 /** Mise en page de l'espace d'un business : barre latérale (repliable sur mobile) + contenu. */
 export default function Coque({ chemin, biz, children }) {
   const [ouvert, setOuvert] = useState(false);
+  const [, rafraichir] = useState(0);
+  useEffect(() => {
+    const maj = () => rafraichir((n) => n + 1);
+    window.addEventListener('pokiboo-session', maj);
+    return () => window.removeEventListener('pokiboo-session', maj);
+  }, []);
   const s = session.get();
 
   const nav = (
@@ -63,13 +71,13 @@ export default function Coque({ chemin, biz, children }) {
 
       <div className="border-t border-line p-3">
         <div className="flex items-center gap-3 px-2 py-2">
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-ink text-sm font-bold text-white">
-            {(s?.nom || '?').charAt(0).toUpperCase()}
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-ink">{s?.nom}</p>
-            <p className="truncate text-xs text-muted">{s?.profil}</p>
-          </div>
+          <a href="#/profil" onClick={() => setOuvert(false)} title="Mon profil" className="flex min-w-0 flex-1 items-center gap-3 rounded-xl hover:bg-canvas">
+            <Avatar nom={s?.nom} photo={s?.photo} className="h-9 w-9 text-sm" />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold text-ink">{s?.nom}</p>
+              <p className="truncate text-xs text-muted">{s?.profil}</p>
+            </div>
+          </a>
           <button type="button" onClick={deconnecter} title="Se déconnecter" aria-label="Se déconnecter"
             className="rounded-lg p-2 text-muted hover:bg-canvas hover:text-ink">
             <LogOut size={18} />

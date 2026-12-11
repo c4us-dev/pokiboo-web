@@ -16,6 +16,8 @@ export const session = {
   maj(partiel) {
     const s = { ...(this.get() || {}), ...partiel };
     this.set(s);
+    // Le menu (nom, photo) se met à jour sans recharger la page
+    window.dispatchEvent(new Event('pokiboo-session'));
     return s;
   },
   clear() {
@@ -45,14 +47,20 @@ export function pageDAccueil(s = session.get()) {
   return ordre.find(([, d]) => peut(d, s))?.[0] || '/reglages';
 }
 
+/**
+ * Compte propriétaire (créé à l'inscription) : profil « Administrateur », anciennement « Super admin ».
+ * Le seul super-admin est le compte de la plateforme Pokiboo, qui n'est pas un compte de l'app.
+ */
+export const estProprietaire = (profil) => /super/i.test(profil || '') || String(profil || '').trim().toLowerCase() === 'administrateur';
+
 /** Session ouverte avant la gestion des profils : mêmes accès qu'avant, le temps du rafraîchissement. */
 function droitsHistoriques(profil) {
   const p = String(profil || '').toLowerCase();
   const vente = ['CAISSE', 'VENTE_CREDIT', 'VENTES_HISTORIQUE', 'CREDIT_REGLER', 'STOCK_VOIR'];
   const gestion = [...vente, 'STOCK', 'CATALOGUE', 'DEPENSES', 'TABLEAU_BORD'];
   const admin = [...gestion, 'VENTE_ANNULER', 'EQUIPE', 'REGLAGES'];
-  if (p.includes('super')) return [...admin, 'BUSINESS'];
-  if (p.includes('admin')) return admin;
+  if (estProprietaire(profil)) return [...admin, 'BUSINESS'];
+  if (p.includes('admin') || p.includes('gérant') || p.includes('gerant')) return admin;
   if (p.includes('gestion')) return gestion;
   return vente;
 }
