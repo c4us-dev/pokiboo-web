@@ -100,3 +100,11 @@ export const depenses = {
   creer: (d) => api('/depense', { method: 'POST', body: d }),
   supprimer: (id) => api(`/depense/${id}`, { method: 'DELETE' }),
 };
+
+// ------------------------------------------------------------------ fidélité (par business)
+export const fidelite = {
+  lire: (id) => api(`/fidelite/${enc(id)}`),
+  enregistrer: (id, reglages) => api(`/fidelite/${enc(id)}`, { method: 'PUT', body: reglages }),
+  clients: async (id) => liste(await api(`/fidelite/${enc(id)}/clients`)),
+  ristournes: async (id, du, au) => liste(await api(`/fidelite/${enc(id)}/ristournes?du=${du}&au=${au}`)),
+};

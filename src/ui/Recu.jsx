@@ -1,6 +1,6 @@
 import { Printer } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
-import { fcfa, dateHeure } from '../lib/format';
+import { fcfa, nombre, dateHeure } from '../lib/format';
 import { STATUTS } from '../lib/modeles';
 import { Bouton, Fenetre } from './kit';
 
@@ -40,6 +40,7 @@ export default function Recu({ vente, biz, onFermer }) {
           <p className="flex justify-between font-bold"><span>Reste dû</span><span>{fcfa(vente.credit)}</span></p>
         </>}
         <p className="mt-1">Paiement : {vente.statut === 'PENDING' ? 'À crédit' : vente.mode}</p>
+        {vente.points > 0 && vente.statut !== 'CANCELLED' && <p>Points fidélité gagnés : {nombre(vente.points)}</p>}
         {statut && vente.statut === 'CANCELLED' && <p className="font-bold">VENTE ANNULÉE</p>}
         <div className="my-3 flex justify-center">
           {/* Même contenu que le reçu mobile : le numéro de la vente */}

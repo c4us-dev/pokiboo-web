@@ -4,7 +4,7 @@ import { comptes } from '../lib/services';
 import { Bouton, Champ, Erreur, Saisie, SaisiePin } from '../ui/kit';
 import CadrePublic from './Accueil';
 
-/** Création du compte propriétaire (profil « Super admin »), comme le premier écran de l'app mobile. */
+/** Création du compte propriétaire (profil « Administrateur »), comme le premier écran de l'app mobile. */
 export default function Inscription() {
   const [f, setF] = useState({ nom: '', telephone: '', email: '', pin: '', confirmation: '' });
   const [erreurs, setErreurs] = useState({});
@@ -35,7 +35,7 @@ export default function Inscription() {
         userName: f.nom.trim(),
         userPhone: telephone,
         userPassword: f.pin,
-        userProfile: 'Super admin',
+        userProfile: 'Administrateur',
         ...(email ? { userEmail: email } : {}),
       });
       setTermine(true);

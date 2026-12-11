@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Copy, MessageCircle, UserPlus, Users } from 'lucide-react';
 import { comptes, profils } from '../lib/services';
 import { utilisateur } from '../lib/modeles';
-import { session } from '../lib/session';
+import { session, estProprietaire } from '../lib/session';
 import { EnTete } from '../ui/Coque';
 import { useToast } from '../ui/toast';
 import { Bouton, Carte, Chargement, Champ, Erreur, Fenetre, Pastille, Saisie, Vide, useConfirmation, useDonnees } from '../ui/kit';
@@ -70,9 +70,9 @@ export default function Equipe({ biz }) {
                   <p className="font-semibold">{u.nom} {u.id === moi.id && <span className="text-sm font-normal text-muted">(vous)</span>}</p>
                   <p className="text-xs text-muted">{[u.telephone, u.email, u.code].filter(Boolean).join(' · ')}</p>
                 </div>
-                <Pastille ton={/admin/i.test(u.profil) ? 'marque' : 'neutre'}>{u.profil || 'Vente'}</Pastille>
+                <Pastille ton={estProprietaire(u.profil) || /gérant/i.test(u.profil) ? 'marque' : 'neutre'}>{u.profil || 'Vente'}</Pastille>
                 {u.actif ? <Pastille ton="ok">Actif</Pastille> : <Pastille ton="danger">Désactivé</Pastille>}
-                {u.id !== moi.id && !/super/i.test(u.profil) && (
+                {u.id !== moi.id && !estProprietaire(u.profil) && (
                   <>
                     <Bouton petit variante="fantome" onClick={() => setChangement(u)}>Changer de profil</Bouton>
                     <Bouton petit variante={u.actif ? 'secondaire' : 'primaire'} onClick={() => basculer(u)}>{u.actif ? 'Désactiver' : 'Réactiver'}</Bouton>

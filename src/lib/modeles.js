@@ -77,6 +77,8 @@ export const vente = (o = {}) => {
     client: o.customerName || '',
     telephone: o.customerNum || '',
     vendeur: o.userName || '',
+    points: Number(o.pointsAttribues) || 0,
+    ristourne: Number(o.ristourne) || 0,
     date: o.orderDate || o.lastUpdated || '',
     lignes: (o.items || []).map((l) => ({
       nom: l.productName || 'Article',

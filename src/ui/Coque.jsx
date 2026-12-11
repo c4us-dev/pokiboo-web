@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  BarChart3, Boxes, ChevronsUpDown, LogOut, Menu, Receipt, Settings, ShoppingCart, Tags, Users, Wallet, X,
+  BarChart3, Boxes, ChevronsUpDown, Gift, LogOut, Menu, Receipt, Settings, ShoppingCart, Tags, Users, Wallet, X,
 } from 'lucide-react';
 import { aller } from '../lib/router';
 import { session, peut } from '../lib/session';
@@ -14,6 +14,7 @@ const MENU = [
   { chemin: '/tableau', libelle: 'Tableau de bord', icone: BarChart3, droit: 'TABLEAU_BORD' },
   { chemin: '/depenses', libelle: 'Dépenses', icone: Wallet, droit: 'DEPENSES' },
   { chemin: '/equipe', libelle: 'Équipe', icone: Users, droit: 'EQUIPE' },
+  { chemin: '/fidelite', libelle: 'Fidélité', icone: Gift, droit: 'REGLAGES' },
   { chemin: '/reglages', libelle: 'Réglages', icone: Settings },
 ];
 
