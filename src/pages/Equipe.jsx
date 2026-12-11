@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Copy, MessageCircle, UserPlus, Users } from 'lucide-react';
 import { comptes, profils } from '../lib/services';
 import { utilisateur } from '../lib/modeles';
+import { fcfa, lireNombre } from '../lib/format';
 import { session, estProprietaire } from '../lib/session';
 import { EnTete } from '../ui/Coque';
 import { useToast } from '../ui/toast';
@@ -69,12 +70,13 @@ export default function Equipe({ biz }) {
                 <div className="min-w-40 flex-1">
                   <p className="font-semibold">{u.nom} {u.id === moi.id && <span className="text-sm font-normal text-muted">(vous)</span>}</p>
                   <p className="text-xs text-muted">{[u.telephone, u.email, u.code].filter(Boolean).join(' · ')}</p>
+                  {u.salaire > 0 && <p className="text-xs text-muted">Salaire de base : {fcfa(u.salaire)}</p>}
                 </div>
                 <Pastille ton={estProprietaire(u.profil) || /gérant/i.test(u.profil) ? 'marque' : 'neutre'}>{u.profil || 'Vente'}</Pastille>
                 {u.actif ? <Pastille ton="ok">Actif</Pastille> : <Pastille ton="danger">Désactivé</Pastille>}
                 {u.id !== moi.id && !estProprietaire(u.profil) && (
                   <>
-                    <Bouton petit variante="fantome" onClick={() => setChangement(u)}>Changer de profil</Bouton>
+                    <Bouton petit variante="fantome" onClick={() => setChangement(u)}>Modifier</Bouton>
                     <Bouton petit variante={u.actif ? 'secondaire' : 'primaire'} onClick={() => basculer(u)}>{u.actif ? 'Désactiver' : 'Réactiver'}</Bouton>
                   </>
                 )}
@@ -86,10 +88,12 @@ export default function Equipe({ biz }) {
       <NouveauMembre ouverte={ajout} biz={biz} onFermer={() => setAjout(false)} onCree={(infos) => { setAjout(false); setAcces(infos); recharger(); }} />
       <PartageAcces acces={acces} biz={biz} onFermer={() => setAcces(null)} />
       <ChangerProfil membre={changement} onFermer={() => setChangement(null)}
-        onChange={(u, profil) => {
-          setDonnees((l) => l.map((x) => (x.id === u.id ? { ...x, profil } : x)));
+        onChange={(u, profil, salaire) => {
+          setDonnees((l) => l.map((x) => (x.id === u.id ? { ...x, profil, salaire } : x)));
           setChangement(null);
-          notifier(`${u.nom} a maintenant le profil « ${profil} ». Ses accès changent à sa prochaine ouverture de l'app.`);
+          notifier(profil !== u.profil
+            ? `${u.nom} a maintenant le profil « ${profil} ». Ses accès changent à sa prochaine ouverture de l'app.`
+            : `${u.nom} : modifications enregistrées.`);
         }} />
       {fenetreConfirmation}
     </>
@@ -99,7 +103,7 @@ export default function Equipe({ biz }) {
 const pinAleatoire = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 10000).padStart(4, '0');
 
 function NouveauMembre({ ouverte, biz, onFermer, onCree }) {
-  const [f, setF] = useState({ nom: '', telephone: '', email: '', profil: '' });
+  const [f, setF] = useState({ nom: '', telephone: '', email: '', profil: '', salaire: '' });
   const [chargement, setChargement] = useState(false);
   const [erreur, setErreur] = useState('');
   const maj = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -111,6 +115,8 @@ function NouveauMembre({ ouverte, biz, onFermer, onCree }) {
     if (f.nom.trim().length < 2) return setErreur('Indiquez le nom.');
     if (telephone.replace(/\D/g, '').length < 8) return setErreur('Numéro de téléphone invalide.');
     if (!f.profil) return setErreur('Choisissez un profil.');
+    const salaire = lireNombre(f.salaire);
+    if (f.salaire.trim() && (salaire === null || salaire < 0)) return setErreur('Salaire de base invalide.');
     if (!biz.code) return setErreur("Code du business introuvable : rouvrez le business depuis « Mes business ».");
     setChargement(true);
     setErreur('');
@@ -119,10 +125,10 @@ function NouveauMembre({ ouverte, biz, onFermer, onCree }) {
       if (email && !(await comptes.emailLibre(email))) throw new Error('Cette adresse e-mail est déjà utilisée.');
       const pin = pinAleatoire();
       await comptes.inscrire(
-        { userName: f.nom.trim(), userPhone: telephone, userPassword: pin, userProfile: f.profil, ...(email ? { userEmail: email } : {}) },
+        { userName: f.nom.trim(), userPhone: telephone, userPassword: pin, userProfile: f.profil, ...(email ? { userEmail: email } : {}), ...(salaire !== null ? { salaireBase: salaire } : {}) },
         { codeStructure: biz.code },
       );
-      setF({ nom: '', telephone: '', email: '', profil: '' });
+      setF({ nom: '', telephone: '', email: '', profil: '', salaire: '' });
       onCree({ nom: f.nom.trim(), telephone, profil: f.profil, pin });
     } catch (err) {
       setErreur(err.status === 400 && /^Erreur 400$/.test(err.message)
@@ -146,6 +152,9 @@ function NouveauMembre({ ouverte, biz, onFermer, onCree }) {
           <Champ label="E-mail (facultatif)"><Saisie type="email" value={f.email} onChange={maj('email')} /></Champ>
         </div>
         <ChoixProfil valeur={f.profil} onChange={(profil) => setF({ ...f, profil })} />
+        <Champ label="Salaire de base (FCFA par mois)" aide="Facultatif. La ristourne de ses ventes s'y ajoute en fin de mois (page Fidélité).">
+          <Saisie inputMode="numeric" value={f.salaire} onChange={maj('salaire')} placeholder="Ex. 60 000" />
+        </Champ>
       </form>
     </Fenetre>
   );
@@ -176,21 +185,27 @@ function PartageAcces({ acces, biz, onFermer }) {
 
 function ChangerProfil({ membre, onFermer, onChange }) {
   const [profil, setProfil] = useState('');
+  const [salaire, setSalaire] = useState('');
   const [pour, setPour] = useState(null);
   const [chargement, setChargement] = useState(false);
   const [erreur, setErreur] = useState('');
   if (membre && pour !== membre) {
     setPour(membre);
     setProfil(membre.profil);
+    setSalaire(membre.salaire === null || membre.salaire === undefined ? '' : String(membre.salaire));
     setErreur('');
   }
   const enregistrer = async () => {
-    if (profil === membre.profil) return onFermer();
+    const montant = lireNombre(salaire);
+    if (salaire.trim() && (montant === null || montant < 0)) return setErreur('Salaire de base invalide.');
+    if (profil === membre.profil && montant === membre.salaire) return onFermer();
     setChargement(true);
     setErreur('');
     try {
-      await comptes.modifier(membre.id, { userName: membre.nom, userPhone: membre.telephone, userProfile: profil });
-      onChange(membre, profil);
+      await comptes.modifier(membre.id, {
+        userName: membre.nom, userPhone: membre.telephone, userProfile: profil, ...(montant !== null ? { salaireBase: montant } : {}),
+      });
+      onChange(membre, profil, montant ?? membre.salaire);
     } catch (e) {
       setErreur(e.message);
     } finally {
@@ -198,7 +213,7 @@ function ChangerProfil({ membre, onFermer, onChange }) {
     }
   };
   return (
-    <Fenetre ouverte={!!membre} onFermer={onFermer} titre={`Profil de ${membre?.nom || ''}`}
+    <Fenetre ouverte={!!membre} onFermer={onFermer} titre={`Modifier ${membre?.nom || ''}`}
       sousTitre="Le profil décide des fonctionnalités auxquelles la personne a accès."
       pied={<>
         <Bouton variante="secondaire" onClick={onFermer}>Annuler</Bouton>
@@ -207,6 +222,9 @@ function ChangerProfil({ membre, onFermer, onChange }) {
       <div className="space-y-4">
         <Erreur message={erreur} />
         {membre && <ChoixProfil valeur={profil} onChange={setProfil} />}
+        <Champ label="Salaire de base (FCFA par mois)" aide="La ristourne de ses ventes s'y ajoute en fin de mois.">
+          <Saisie inputMode="numeric" value={salaire} onChange={(e) => setSalaire(e.target.value)} placeholder="Ex. 60 000" />
+        </Champ>
       </div>
     </Fenetre>
   );

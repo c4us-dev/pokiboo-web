@@ -108,3 +108,6 @@ export const fidelite = {
   clients: async (id) => liste(await api(`/fidelite/${enc(id)}/clients`)),
   ristournes: async (id, du, au) => liste(await api(`/fidelite/${enc(id)}/ristournes?du=${du}&au=${au}`)),
 };
+
+/** Mois de l'utilisateur, toutes boutiques : ventes, ristourne, salaire de base, total (mois AAAA-MM). */
+export const monMois = (userId, mois) => api(`/fidelite/vendeur/${enc(userId)}${mois ? `?mois=${mois}` : ''}`);

@@ -1,33 +1,23 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Award, Gift, HandCoins, Users } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Gift, HandCoins } from 'lucide-react';
 import { fidelite } from '../lib/services';
-import { fcfa, isoJour, isoMois, lireNombre, moisLong, nombre } from '../lib/format';
+import { fcfa, isoJour, isoMois, lireNombre, moisLong } from '../lib/format';
 import { EnTete } from '../ui/Coque';
 import { useToast } from '../ui/toast';
-import { Bouton, Carte, Chargement, Champ, Erreur, Recherche, Saisie, Vide, useDonnees } from '../ui/kit';
+import { Bouton, Carte, Chargement, Champ, Erreur, Saisie, Vide, useDonnees } from '../ui/kit';
 
 const EXEMPLE = 10000;
 
-/** Points gagnés pour un montant payé, comme le calcule le serveur. */
-export function pointsPour(r, montant) {
-  if (!r?.pointsActifs || montant <= 0 || montant < (Number(r.montantMinimum) || 0)) return 0;
-  if (r.modePoints === 'MONTANT') {
-    const tranche = Number(r.montantTranche) || 0;
-    return tranche > 0 ? Math.floor(montant / tranche) * (Number(r.pointsParTranche) || 0) : 0;
-  }
-  return Math.floor((montant * (Number(r.pourcentagePoints) || 0)) / 100);
-}
-
 /**
- * Programme de fidélité du business : points donnés aux clients (chaque business a son propre fichier
- * clients) et ristourne de chaque vendeur sur ses ventes.
+ * Programme de fidélité du business : ristourne de chaque vendeur sur ses ventes, ajoutée à son salaire
+ * de base en fin de mois. Les points des clients sont calculés par le serveur mais pas encore affichés.
  */
 export default function Fidelite({ biz }) {
   const { donnees: reglages, chargement, erreur, recharger } = useDonnees(() => fidelite.lire(biz.id), [biz.id]);
 
   return (
     <>
-      <EnTete titre="Programme de fidélité" sousTitre={`${biz.nom} · points des clients et ristourne des vendeurs`} />
+      <EnTete titre="Programme de fidélité" sousTitre={`${biz.nom} · ristourne des vendeurs et salaires du mois`} />
       <Erreur message={erreur} onReessayer={recharger} />
       {chargement && !reglages ? <Chargement /> : reglages && (
         reglages.inclusDansLAbonnement === false ? (
@@ -39,10 +29,7 @@ export default function Fidelite({ biz }) {
         ) : (
           <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <Reglages biz={biz} initial={reglages} onEnregistre={recharger} />
-            <div className="space-y-6">
-              <Ristournes biz={biz} />
-              <Clients biz={biz} />
-            </div>
+            <Ristournes biz={biz} />
           </div>
         )
       )}
@@ -82,8 +69,6 @@ function Reglages({ biz, initial, onEnregistre }) {
     montantMinimum: lireNombre(r.montantMinimum) || 0,
     tauxRistourne: lireNombre(r.tauxRistourne) || 0,
   };
-  const apercu = { ...r, ...nombres };
-  const exemplePoints = pointsPour(apercu, EXEMPLE);
   const exempleRistourne = (EXEMPLE * nombres.tauxRistourne) / 100;
 
   const enregistrer = async (e) => {
@@ -107,51 +92,10 @@ function Reglages({ biz, initial, onEnregistre }) {
     <form onSubmit={enregistrer} className="space-y-6">
       <Carte className="p-5">
         <div className="flex items-start gap-4">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-dark"><Award size={20} /></div>
-          <div className="flex-1">
-            <h2 className="font-bold">Points des clients</h2>
-            <p className="text-sm text-muted">Chaque client gagne des points sur ce qu'il paie dans ce business. Ses points ici ne comptent pas dans vos autres business.</p>
-          </div>
-          <Interrupteur actif={r.pointsActifs} onChange={maj('pointsActifs')} libelle="Donner des points aux clients" />
-        </div>
-        {r.pointsActifs && (
-          <div className="mt-5 space-y-4">
-            <fieldset className="grid gap-2 sm:grid-cols-2">
-              <legend className="mb-2 text-sm font-semibold">Comment calculer les points ?</legend>
-              {[['POURCENTAGE', 'Pourcentage de la commande', 'Ex. 2 % : 10 000 F payés = 200 points'],
-                ['MONTANT', 'Points par tranche de montant', 'Ex. 1 point par tranche de 1 000 F']].map(([v, titre, aide]) => (
-                <label key={v} className={`cursor-pointer rounded-xl border p-3 ${r.modePoints === v ? 'border-brand bg-brand-soft/40' : 'border-line'}`}>
-                  <span className="flex items-center gap-2 font-semibold">
-                    <input type="radio" name="modePoints" value={v} checked={r.modePoints === v} onChange={() => maj('modePoints')(v)} className="accent-brand" />
-                    {titre}
-                  </span>
-                  <span className="mt-1 block text-xs text-muted">{aide}</span>
-                </label>
-              ))}
-            </fieldset>
-            {r.modePoints === 'MONTANT' ? (
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Champ label="Points donnés"><Saisie inputMode="decimal" value={r.pointsParTranche} onChange={maj('pointsParTranche')} required /></Champ>
-                <Champ label="Par tranche de (F)"><Saisie inputMode="numeric" value={r.montantTranche} onChange={maj('montantTranche')} required /></Champ>
-              </div>
-            ) : (
-              <Champ label="Pourcentage du montant payé (%)"><Saisie inputMode="decimal" value={r.pourcentagePoints} onChange={maj('pourcentagePoints')} required /></Champ>
-            )}
-            <Champ label="Montant minimum d'achat (F)" aide="En dessous, la vente ne donne pas de points. 0 : toutes les ventes.">
-              <Saisie inputMode="numeric" value={r.montantMinimum} onChange={maj('montantMinimum')} />
-            </Champ>
-            <p className="rounded-xl bg-canvas px-3 py-2 text-sm">Exemple : un client qui paie <b>{fcfa(EXEMPLE)}</b> gagne <b>{nombre(exemplePoints)} point{exemplePoints > 1 ? 's' : ''}</b>.
-              <span className="block text-xs text-muted">Vente à crédit : les points sont donnés au fur et à mesure des paiements. Vente annulée : ses points sont retirés.</span></p>
-          </div>
-        )}
-      </Carte>
-
-      <Carte className="p-5">
-        <div className="flex items-start gap-4">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><HandCoins size={20} /></div>
           <div className="flex-1">
             <h2 className="font-bold">Ristourne des vendeurs</h2>
-            <p className="text-sm text-muted">Le vendeur qui enregistre une vente reçoit ce pourcentage de son montant.</p>
+            <p className="text-sm text-muted">Le vendeur qui enregistre une vente reçoit ce pourcentage de son montant, ajouté à son salaire de base en fin de mois.</p>
           </div>
           <Interrupteur actif={r.ristourneActive} onChange={maj('ristourneActive')} libelle="Verser une ristourne aux vendeurs" />
         </div>
@@ -179,20 +123,20 @@ function Ristournes({ biz }) {
     return { du: `${mois}-01`, au: isoJour(fin > aujourdhui ? aujourdhui : fin) };
   }, [mois]);
   const { donnees, chargement, erreur, recharger } = useDonnees(() => fidelite.ristournes(biz.id, borne.du, borne.au), [biz.id, borne.du, borne.au]);
-  const total = (donnees || []).reduce((s, v) => s + (Number(v.ristourne) || 0), 0);
+  const total = (donnees || []).reduce((s, v) => s + (Number(v.totalAVerser) || 0), 0);
 
   return (
-    <Carte>
+    <Carte className="self-start">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-4">
         <div>
-          <h2 className="font-bold">Ristournes à verser</h2>
-          <p className="text-xs text-muted">{moisLong(mois)} · ventes non annulées</p>
+          <h2 className="font-bold">À verser en fin de mois</h2>
+          <p className="text-xs text-muted">{moisLong(mois)} · salaire de base + ristourne des ventes non annulées</p>
         </div>
         <Saisie type="month" value={mois} max={isoMois()} onChange={(e) => e.target.value && setMois(e.target.value)} className="w-auto" />
       </div>
       <Erreur message={erreur} onReessayer={recharger} />
       {chargement && !donnees ? <Chargement /> : !donnees?.length ? (
-        <Vide icone={HandCoins} titre="Aucune vente ce mois-ci" />
+        <Vide icone={HandCoins} titre="Personne à payer ce mois-ci" texte="Ajoutez le salaire de base de vos employés depuis la page Équipe." />
       ) : (
         <>
           <ul className="divide-y divide-line">
@@ -202,8 +146,12 @@ function Ristournes({ biz }) {
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold">{v.userName}</p>
                   <p className="text-xs text-muted">{v.nombreVentes} vente{v.nombreVentes > 1 ? 's' : ''} · {fcfa(v.montantVentes)}</p>
+                  <p className="text-xs text-muted">
+                    Salaire {v.salaireBase === null || v.salaireBase === undefined ? 'non renseigné' : fcfa(v.salaireBase)}
+                    {' + '}ristourne <span className="text-emerald-700">{fcfa(v.ristourne)}</span>
+                  </p>
                 </div>
-                <p className="num font-bold">{fcfa(v.ristourne)}</p>
+                <p className="num font-bold">{fcfa(v.totalAVerser)}</p>
               </li>
             ))}
           </ul>
@@ -211,53 +159,6 @@ function Ristournes({ biz }) {
             <p className="text-sm text-muted">Total du mois</p>
             <p className="num text-lg font-extrabold">{fcfa(total)}</p>
           </div>
-        </>
-      )}
-    </Carte>
-  );
-}
-
-function Clients({ biz }) {
-  const { donnees, chargement, erreur, recharger } = useDonnees(() => fidelite.clients(biz.id), [biz.id]);
-  const [q, setQ] = useState('');
-  const [limite, setLimite] = useState(30);
-  useEffect(() => setLimite(30), [q]);
-  const liste = useMemo(() => {
-    const t = q.trim().toLowerCase();
-    return (donnees || []).filter((c) => !t || `${c.customerName} ${c.numCust}`.toLowerCase().includes(t));
-  }, [donnees, q]);
-
-  return (
-    <Carte>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-4">
-        <div>
-          <h2 className="font-bold">Clients et points</h2>
-          <p className="text-xs text-muted">{donnees ? `${donnees.length} client${donnees.length > 1 ? 's' : ''} dans ce business` : ' '}</p>
-        </div>
-        <Recherche valeur={q} onChange={setQ} placeholder="Nom ou téléphone" className="w-full sm:w-56" />
-      </div>
-      <Erreur message={erreur} onReessayer={recharger} />
-      {chargement && !donnees ? <Chargement /> : liste.length === 0 ? (
-        <Vide icone={Users} titre={q ? 'Aucun client trouvé' : 'Pas encore de client'}
-          texte={q ? undefined : 'Un client est ajouté dès qu\'une vente porte son numéro de téléphone.'} />
-      ) : (
-        <>
-          <ul className="divide-y divide-line">
-            {liste.slice(0, limite).map((c) => (
-              <li key={c.id} className="flex items-center gap-4 px-4 py-3">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold">{c.customerName || c.numCust}</p>
-                  <p className="text-xs text-muted">{c.numCust} · {c.nombreAchats} achat{c.nombreAchats > 1 ? 's' : ''}</p>
-                </div>
-                <p className="num font-bold text-brand-dark">{nombre(c.points)} pt{c.points > 1 ? 's' : ''}</p>
-              </li>
-            ))}
-          </ul>
-          {liste.length > limite && (
-            <div className="border-t border-line p-3 text-center">
-              <Bouton petit variante="fantome" onClick={() => setLimite((n) => n + 30)}>Voir plus ({liste.length - limite})</Bouton>
-            </div>
-          )}
         </>
       )}
     </Carte>

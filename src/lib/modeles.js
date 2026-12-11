@@ -96,6 +96,7 @@ export const utilisateur = (u = {}) => ({
   email: u.userEmail || '',
   profil: u.userProfile || '',
   code: u.codeUser || '',
+  salaire: u.salaireBase ?? null,
   actif: (u.active ?? u.isActive ?? u.enabled ?? true) !== false,
   brut: u,
 });
