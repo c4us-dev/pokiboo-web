@@ -38,6 +38,7 @@ export const business = {
   },
   modifier: (id, donnees) => api(`/structure/${enc(id)}`, { method: 'PUT', body: multipart({ structure: JSON.stringify(donnees) }) }),
   photo: (id, fichier) => api('/structure/photo', { method: 'PUT', body: multipart({ id, file: fichier }) }),
+  activer: (id, active) => api(`/structure/updateStatus/${enc(id)}`, { method: 'PATCH', body: { active } }),
   changerPlan: (id, plan) => api(`/structure/update-plan?id=${enc(id)}&plan=${enc(plan)}`, { method: 'PUT' }),
   types: async () => liste(await api('/typestructure')),
   villes: async () => liste(await api('/villestructure')),

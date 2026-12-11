@@ -17,9 +17,12 @@ export default function Caisse({ biz }) {
   const notifier = useToast();
   const { donnees, chargement, erreur, recharger, setDonnees } = useDonnees(async () => {
     const [cats, prods] = await Promise.all([apiCategories.duBusiness(biz.id), apiProduits.duBusiness(biz.id)]);
+    const categories = cats.map(categorie).filter((c) => c.actif && c.brut.deleted !== true);
+    // Un produit d'une catégorie masquée est masqué aussi
+    const masquees = new Set(cats.map(categorie).filter((c) => !c.actif || c.brut.deleted === true).map((c) => c.id));
     return {
-      categories: cats.map(categorie).filter((c) => c.actif && c.brut.deleted !== true),
-      produits: prods.map(produit).filter((p) => p.actif && p.brut.deleted !== true),
+      categories,
+      produits: prods.map(produit).filter((p) => p.actif && p.brut.deleted !== true && !masquees.has(p.categorieId)),
     };
   }, [biz.id]);
 
