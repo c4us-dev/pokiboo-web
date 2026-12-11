@@ -48,6 +48,8 @@ const referentiel = (chemin) => ({
 });
 
 export const admin = {
+  profils: referentiel('profils'),
+  fonctionnalites: () => appel('/fonctionnalites'),
   types: referentiel('types'),
   villes: referentiel('villes'),
   plans: referentiel('plans'),

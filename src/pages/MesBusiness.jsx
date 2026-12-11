@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Building2, MapPin, Plus, Store } from 'lucide-react';
 import { business } from '../lib/services';
 import { structure } from '../lib/modeles';
-import { session } from '../lib/session';
+import { session, peut, pageDAccueil } from '../lib/session';
 import { aller } from '../lib/router';
 import { jour } from '../lib/format';
 import { deconnecter } from '../ui/Coque';
@@ -18,7 +18,7 @@ export default function MesBusiness() {
     () => (donnees || []).map(structure).filter((b) => b.id && !b.supprime).sort((a, b) => a.nom.localeCompare(b.nom, 'fr')),
     [donnees],
   );
-  const proprietaire = String(s.profil).toLowerCase().includes('super');
+  const proprietaire = peut('BUSINESS', s);
   const [confirmer, fenetreConfirmation] = useConfirmation();
   const [enCours, setEnCours] = useState('');
 
@@ -43,7 +43,7 @@ export default function MesBusiness() {
     if (b.suspendu) return notifier(`${b.nom} a été suspendu par Pokiboo. Contactez le support pour le réactiver.`, 'erreur');
     if (!b.actif) return notifier(proprietaire ? `${b.nom} est désactivé. Utilisez « Réactiver » pour l'ouvrir.` : `${b.nom} est désactivé. Contactez votre responsable.`, 'erreur');
     session.choisirBusiness(b);
-    aller('/caisse');
+    aller(pageDAccueil());
   };
 
   return (
