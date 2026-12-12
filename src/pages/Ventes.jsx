@@ -13,10 +13,15 @@ import { Bouton, Carte, Chargement, Champ, Erreur, Fenetre, Liste, Pastille, Rec
 const PERIODES = { jour: "Aujourd'hui", '7j': '7 jours', '30j': '30 jours', tout: 'Tout' };
 
 export default function Ventes({ biz }) {
+  const moi = session.get()?.id;
+  const toutVoir = peut('VENTES_HISTORIQUE');
   const notifier = useToast();
   const [confirmer, fenetreConfirmation] = useConfirmation();
   const { donnees, chargement, erreur, recharger, setDonnees } = useDonnees(
-    async () => (await apiVentes.duBusiness(biz.id)).map(vente).sort((a, b) => String(b.date).localeCompare(String(a.date))),
+    async () => (await apiVentes.duBusiness(biz.id)).map(vente)
+      // Sans l'historique, le vendeur ne voit que ses propres commandes (comme sur le téléphone)
+      .filter((v) => toutVoir || v.vendeurId === moi)
+      .sort((a, b) => String(b.date).localeCompare(String(a.date))),
     [biz.id],
   );
   const [statut, setStatut] = useState('');
@@ -24,7 +29,10 @@ export default function Ventes({ biz }) {
   const [q, setQ] = useState('');
   const [recu, setRecu] = useState(null);
   const [reglement, setReglement] = useState(null);
-  const annulable = peut('VENTE_ANNULER');
+  const toutAnnuler = peut('VENTE_ANNULER');
+  // Le vendeur annule sa propre commande tant qu'elle n'est pas validée (non réglée, rien encaissé)
+  const annulable = (v) => v.statut !== 'CANCELLED'
+    && (toutAnnuler || (v.vendeurId === moi && v.statut === 'PENDING' && v.paye === 0));
   const reglable = peut('CAISSE');
 
   const dansPeriode = (v) => {
@@ -56,13 +64,13 @@ export default function Ventes({ biz }) {
   const annuler = async (v) => {
     const ok = await confirmer({
       titre: 'Annuler cette vente ?',
-      texte: `La vente ${v.id} de ${fcfa(v.total)} sera annulée et les articles remis en stock.`,
+      texte: `${v.client ? `La commande de ${v.client}` : 'Cette vente'} (${fcfa(v.total)}) sera annulée. Les articles retournent en stock.`,
       action: 'Annuler la vente',
       danger: true,
     });
     if (!ok) return;
     try {
-      remplacer(await apiVentes.annuler(v.id));
+      remplacer(await apiVentes.annuler(v.id, moi));
       notifier('Vente annulée.');
     } catch (e) {
       notifier(e.message, 'erreur');
@@ -120,6 +128,7 @@ export default function Ventes({ biz }) {
                       <p className="text-xs text-muted">{v.vendeur || '—'}</p>
                       {v.ristourne > 0 && v.statut !== 'CANCELLED' && <p className="text-xs text-emerald-700">Ristourne {fcfa(v.ristourne)}</p>}
                       {v.encaissePar && <p className="text-xs text-muted">Encaissée par {v.encaissePar}{v.parQr ? ' (QR)' : ''}</p>}
+                      {v.annuleePar && <p className="text-xs text-red-700">Annulée par {v.annuleePar}</p>}
                       {v.signalee && <p className="text-xs font-semibold text-red-700">Code QR refusé : à vérifier</p>}
                     </td>
                     <td className="px-4 py-3">
@@ -139,7 +148,7 @@ export default function Ventes({ biz }) {
                       <div className="flex justify-end gap-1.5">
                         {reglable && v.statut === 'PENDING' && <Bouton petit onClick={() => setReglement(v)}>Régler</Bouton>}
                         <Bouton petit variante="secondaire" onClick={() => setRecu(v)}>Reçu</Bouton>
-                        {annulable && v.statut !== 'CANCELLED' && <Bouton petit variante="fantome" className="text-red-700" onClick={() => annuler(v)}>Annuler</Bouton>}
+                        {annulable(v) && <Bouton petit variante="fantome" className="text-red-700" onClick={() => annuler(v)}>Annuler</Bouton>}
                       </div>
                     </td>
                   </tr>

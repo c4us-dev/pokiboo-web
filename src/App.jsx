@@ -25,7 +25,7 @@ import { useToast } from './ui/toast';
 /** Pages d'un business et fonctionnalité (droit du profil) qui les ouvre ; Réglages reste ouvert (code PIN). */
 const PAGES = {
   '/caisse': { composant: Caisse, droit: ['CAISSE', 'VENTE_CREDIT'] },
-  '/ventes': { composant: Ventes, droit: 'VENTES_HISTORIQUE' },
+  '/ventes': { composant: Ventes, droit: ['VENTES_HISTORIQUE', 'VENTE_CREDIT'] },
   '/catalogue': { composant: Catalogue, droit: 'CATALOGUE' },
   '/stock': { composant: Stock, droit: 'STOCK_VOIR' },
   '/tableau': { composant: TableauDeBord, droit: 'TABLEAU_BORD' },

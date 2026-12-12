@@ -8,7 +8,7 @@ import { Vignette, Avatar } from './kit';
 
 const MENU = [
   { chemin: '/caisse', libelle: 'Caisse', icone: ShoppingCart, droit: ['CAISSE', 'VENTE_CREDIT'] },
-  { chemin: '/ventes', libelle: 'Ventes', icone: Receipt, droit: 'VENTES_HISTORIQUE' },
+  { chemin: '/ventes', libelle: 'Ventes', icone: Receipt, droit: ['VENTES_HISTORIQUE', 'VENTE_CREDIT'] },
   { chemin: '/catalogue', libelle: 'Catalogue', icone: Tags, droit: 'CATALOGUE' },
   { chemin: '/stock', libelle: 'Stock', icone: Boxes, droit: 'STOCK_VOIR' },
   { chemin: '/tableau', libelle: 'Tableau de bord', icone: BarChart3, droit: 'TABLEAU_BORD' },

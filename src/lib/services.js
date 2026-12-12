@@ -87,7 +87,7 @@ export const produits = {
 export const ventes = {
   creer: (commande) => api('/command', { method: 'POST', body: commande }),
   duBusiness: async (id) => liste(await api(`/command/structure/${enc(id)}`)),
-  annuler: (id) => api(`/command/${enc(id)}/cancel`, { method: 'PUT' }),
+  annuler: (id, userId) => api(`/command/${enc(id)}/cancel`, { method: 'PUT', body: { userId } }),
   regler: (id, amountPaid, paymentMethod, userId) =>
     api(`/command/settle/${enc(id)}`, { method: 'PUT', body: { amountPaid, paymentMethod, userId } }),
 };
