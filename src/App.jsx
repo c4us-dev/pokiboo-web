@@ -15,6 +15,7 @@ import Depenses from './pages/Depenses';
 import Equipe from './pages/Equipe';
 import Reglages from './pages/Reglages';
 import Fidelite from './pages/Fidelite';
+import Paie from './pages/Paie';
 import MonProfil from './pages/MonProfil';
 import Admin from './pages/admin/Admin';
 import { business } from './lib/services';
@@ -31,6 +32,7 @@ const PAGES = {
   '/depenses': { composant: Depenses, droit: 'DEPENSES' },
   '/equipe': { composant: Equipe, droit: 'EQUIPE' },
   '/fidelite': { composant: Fidelite, droit: 'REGLAGES' },
+  '/paie': { composant: Paie, droit: 'PAIE' },
   '/reglages': { composant: Reglages },
   '/profil': { composant: MonProfil },
 };

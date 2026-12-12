@@ -63,7 +63,7 @@ function droitsHistoriques(profil) {
   const p = String(profil || '').toLowerCase();
   const vente = ['CAISSE', 'VENTE_CREDIT', 'VENTES_HISTORIQUE', 'STOCK_VOIR'];
   const gestion = [...vente, 'STOCK', 'CATALOGUE', 'DEPENSES', 'TABLEAU_BORD'];
-  const admin = [...gestion, 'VENTE_ANNULER', 'EQUIPE', 'REGLAGES'];
+  const admin = [...gestion, 'VENTE_ANNULER', 'EQUIPE', 'REGLAGES', 'PAIE'];
   if (estProprietaire(profil)) return [...admin, 'BUSINESS'];
   if (p.includes('admin') || p.includes('gérant') || p.includes('gerant')) return admin;
   if (p.includes('gestion')) return gestion;
