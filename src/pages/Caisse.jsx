@@ -223,7 +223,6 @@ function Paiement({ ouverte, onFermer, biz, panier, total, onVendu }) {
   const aCredit = peut('VENTE_CREDIT');
   const [mode, setMode] = useState('');
   const [client, setClient] = useState('');
-  const [telephone, setTelephone] = useState('');
   const [recu, setRecu] = useState('');
   const [chargement, setChargement] = useState(false);
   const [erreur, setErreur] = useState('');
@@ -244,14 +243,13 @@ function Paiement({ ouverte, onFermer, biz, panier, total, onVendu }) {
 
   const valider = async (e) => {
     e.preventDefault();
-    if (credit && !client.trim() && !telephone.trim()) return setErreur('Pour une vente à crédit, indiquez le nom ou le téléphone du client.');
+    if (credit && !client.trim()) return setErreur('Pour une vente à crédit, indiquez le nom du client.');
     setChargement(true);
     setErreur('');
     const s = session.get();
     const commande = {
       id: `CMD-${Date.now()}-${biz.id}`,
       customerName: client.trim(),
-      customerNum: telephone.trim(),
       totalAmount: total,
       // Le serveur reconnaît une vente à crédit à son mode de paiement « PENDING »
       paymentMethod: credit ? 'PENDING' : mode,
@@ -268,7 +266,6 @@ function Paiement({ ouverte, onFermer, biz, panier, total, onVendu }) {
       v.lignes = panier.map((l) => ({ id: l.id, nom: l.nom, quantite: l.quantite, prix: l.prix }));
       notifier(credit ? `Vente à crédit enregistrée : ${fcfa(total)}` : `Vente encaissée : ${fcfa(total)}`);
       setClient('');
-      setTelephone('');
       setMode('Espèces');
       onVendu(v);
     } catch (err) {
@@ -304,10 +301,8 @@ function Paiement({ ouverte, onFermer, biz, panier, total, onVendu }) {
             <Saisie inputMode="numeric" value={recu} onChange={(e) => setRecu(e.target.value.replace(/[^\d\s]/g, ''))} placeholder={String(total)} />
           </Champ>
         )}
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Champ label={credit ? 'Nom du client' : 'Client (facultatif)'}><Saisie value={client} onChange={(e) => setClient(e.target.value)} /></Champ>
-          <Champ label="Téléphone du client"><Saisie type="tel" value={telephone} onChange={(e) => setTelephone(e.target.value)} /></Champ>
-        </div>
+        {/* Numéro du client : pas collecté tant que les points clients ne sont pas proposés */}
+        <Champ label={credit ? 'Nom du client' : 'Client (facultatif)'}><Saisie value={client} onChange={(e) => setClient(e.target.value)} /></Champ>
       </form>
     </Fenetre>
   );
