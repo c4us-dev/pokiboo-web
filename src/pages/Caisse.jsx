@@ -217,7 +217,10 @@ export default function Caisse({ biz }) {
 
 function Paiement({ ouverte, onFermer, biz, panier, total, onVendu }) {
   const notifier = useToast();
-  const { acceptes } = useModesPaiement(biz.id);
+  const { acceptes: modesBusiness } = useModesPaiement(biz.id);
+  // Encaisser : modes payés comptant ; Vente à crédit : commande non réglée
+  const acceptes = useMemo(() => (peut('CAISSE') ? modesBusiness : []), [modesBusiness]);
+  const aCredit = peut('VENTE_CREDIT');
   const [mode, setMode] = useState('');
   const [client, setClient] = useState('');
   const [telephone, setTelephone] = useState('');
@@ -236,8 +239,8 @@ function Paiement({ ouverte, onFermer, biz, panier, total, onVendu }) {
 
   // Mode choisi par défaut : le premier accepté (ou à nouveau le premier si le choix n'est plus accepté)
   useEffect(() => {
-    if (mode !== 'CREDIT' && !acceptes.some((m) => m.nom === mode)) setMode(acceptes[0]?.nom || '');
-  }, [acceptes, mode]);
+    if (mode !== 'CREDIT' && !acceptes.some((m) => m.nom === mode)) setMode(acceptes[0]?.nom || (aCredit ? 'CREDIT' : ''));
+  }, [acceptes, mode, aCredit]);
 
   const valider = async (e) => {
     e.preventDefault();
@@ -286,12 +289,12 @@ function Paiement({ ouverte, onFermer, biz, panier, total, onVendu }) {
         <fieldset>
           <legend className="mb-2 text-sm font-semibold">Mode de paiement</legend>
           <div className="grid grid-cols-2 gap-2">
-            {[...acceptes, ...(peut('VENTE_CREDIT') ? [{ id: 'CREDIT', nom: 'CREDIT' }] : [])].map((m) => (
+            {[...acceptes, ...(aCredit ? [{ id: 'CREDIT', nom: 'CREDIT' }] : [])].map((m) => (
               <label key={m.id} className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold transition ${
                 mode === m.nom ? (m.nom === 'CREDIT' ? 'border-amber-500 bg-amber-50 text-amber-900' : 'border-brand bg-brand-soft text-brand-dark') : 'border-line hover:bg-canvas'}`}>
                 <input type="radio" name="mode" className="sr-only" checked={mode === m.nom} onChange={() => setMode(m.nom)} />
                 {m.nom !== 'CREDIT' && <LogoPaiement mode={m} className="h-7 w-9" taille={14} />}
-                <span className="min-w-0 truncate">{m.nom === 'CREDIT' ? 'À crédit' : m.nom}</span>
+                <span className="min-w-0 truncate">{m.nom === 'CREDIT' ? 'Non réglée (crédit)' : m.nom}</span>
               </label>
             ))}
           </div>
