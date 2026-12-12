@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Banknote, Camera, HandCoins, Loader2, LogOut, Phone, Printer, QrCode, RefreshCw, Trash2, Wallet } from 'lucide-react';
-import { comptes, monMois } from '../lib/services';
-import { fcfa, isoMois, moisLong } from '../lib/format';
+import { comptes, monMois, paie } from '../lib/services';
+import { dateHeure, fcfa, isoMois, moisLong } from '../lib/format';
 import { peut, session } from '../lib/session';
 import { EnTete, deconnecter } from '../ui/Coque';
 import { Avatar, Bouton, Carte, Chargement, Erreur, Fenetre, Saisie, useDonnees } from '../ui/kit';
@@ -33,7 +33,10 @@ export default function MonProfil() {
       notifier(e.message, 'erreur');
     }
   };
-  const { donnees: m, chargement, erreur, recharger } = useDonnees(() => monMois(s.id, mois), [s.id, mois]);
+  const { donnees: m, chargement, erreur, recharger } = useDonnees(async () => {
+    const [mm, p] = await Promise.all([monMois(s.id, mois), paie.employe(s.id, mois).catch(() => null)]);
+    return { ...mm, recu: p?.verse || 0, paiements: p?.paiements || [] };
+  }, [s.id, mois]);
 
   /** Nouvelle photo (ou aucune) : enregistrée sur le serveur et dans la session. */
   const changerPhoto = async (fichier) => {
@@ -133,6 +136,19 @@ export default function MonProfil() {
                 <span className="flex items-center gap-3 font-semibold"><Wallet size={20} className="text-brand" /> À recevoir pour le mois</span>
                 <span className="num text-xl font-extrabold">{fcfa(m.totalAVerser)}</span>
               </div>
+              {m.recu > 0 && (
+                <ul className="divide-y divide-line border-t border-line text-sm">
+                  {m.paiements.map((x) => (
+                    <li key={x.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
+                      <span className="text-muted">Reçu le {dateHeure(x.datePaiement)} · {x.modePaiement}</span>
+                      <span className="num font-semibold text-emerald-700">{fcfa(x.montant)}</span>
+                    </li>
+                  ))}
+                  <li className="flex items-center justify-between gap-3 px-4 py-3 font-semibold">
+                    <span>Reste à recevoir</span><span className="num">{fcfa(Math.max(0, m.totalAVerser - m.recu))}</span>
+                  </li>
+                </ul>
+              )}
               <p className="px-4 pb-4 pt-2 text-xs text-muted">La ristourne est un pourcentage de vos ventes non annulées, fixé par l'administrateur de chaque boutique.</p>
             </>
           )}

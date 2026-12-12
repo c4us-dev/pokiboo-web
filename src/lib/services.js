@@ -116,4 +116,15 @@ export const fidelite = {
 };
 
 /** Mois de l'utilisateur, toutes boutiques : ventes, ristourne, salaire de base, total (mois AAAA-MM). */
+/** Paie des employés (salaire de base + ristourne) ; chaque paiement crée une dépense « Salaires ». */
+export const paie = {
+  mois: (id, mois) => api(`/paie/${enc(id)}${mois ? `?mois=${mois}` : ''}`),
+  payer: (id, paiement) => api(`/paie/${enc(id)}/paiements`, { method: 'POST', body: paiement }),
+  annuler: (paiementId, userId) => api(`/paie/paiements/${enc(paiementId)}?userId=${enc(userId)}`, { method: 'DELETE' }),
+  employe: (userId, mois) => api(`/paie/employe/${enc(userId)}${mois ? `?mois=${mois}` : ''}`),
+};
+
+/** Tableau de bord du business sur [du, au], calculé par le serveur (mêmes chiffres que le mobile). */
+export const tableauDeBord = (id, du, au) => api(`/tableau-de-bord/${enc(id)}?du=${du}&au=${au}`);
+
 export const monMois = (userId, mois) => api(`/fidelite/vendeur/${enc(userId)}${mois ? `?mois=${mois}` : ''}`);
