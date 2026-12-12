@@ -32,6 +32,9 @@ export const comptes = {
   /** Photo de profil (JPEG, PNG ou WebP) : renvoie { userPhoto }. */
   photo: (id, fichier) => api(`/user/${enc(id)}/photo`, { method: 'PUT', body: multipart({ file: fichier }) }),
   retirerPhoto: (id) => api(`/user/${enc(id)}/photo`, { method: 'DELETE' }),
+  /** Code QR de validation (droit Encaisser) ; nouveau = l'ancien ne valide plus rien. */
+  codeValidation: (id) => api(`/user/${enc(id)}/code-validation`),
+  nouveauCodeValidation: (id) => api(`/user/${enc(id)}/code-validation`, { method: 'POST' }),
 };
 
 // ------------------------------------------------------------------ business (structures)
@@ -85,8 +88,8 @@ export const ventes = {
   creer: (commande) => api('/command', { method: 'POST', body: commande }),
   duBusiness: async (id) => liste(await api(`/command/structure/${enc(id)}`)),
   annuler: (id) => api(`/command/${enc(id)}/cancel`, { method: 'PUT' }),
-  regler: (id, amountPaid, paymentMethod) =>
-    api(`/command/settle/${enc(id)}`, { method: 'PUT', body: { amountPaid, paymentMethod } }),
+  regler: (id, amountPaid, paymentMethod, userId) =>
+    api(`/command/settle/${enc(id)}`, { method: 'PUT', body: { amountPaid, paymentMethod, userId } }),
 };
 
 // ------------------------------------------------------------------ tableau de bord et dépenses

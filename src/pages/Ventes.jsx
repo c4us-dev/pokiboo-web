@@ -4,7 +4,7 @@ import { ventes as apiVentes } from '../lib/services';
 import { vente, STATUTS } from '../lib/modeles';
 import { useModesPaiement } from '../lib/modesPaiement';
 import { fcfa, dateHeure, isoJour } from '../lib/format';
-import { peut } from '../lib/session';
+import { peut, session } from '../lib/session';
 import { EnTete } from '../ui/Coque';
 import { useToast } from '../ui/toast';
 import Recu from '../ui/Recu';
@@ -25,7 +25,7 @@ export default function Ventes({ biz }) {
   const [recu, setRecu] = useState(null);
   const [reglement, setReglement] = useState(null);
   const annulable = peut('VENTE_ANNULER');
-  const reglable = peut('CREDIT_REGLER');
+  const reglable = peut('CAISSE');
 
   const dansPeriode = (v) => {
     if (periode === 'tout') return true;
@@ -88,7 +88,7 @@ export default function Ventes({ biz }) {
             {Object.entries(PERIODES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </Liste>
           <div className="flex gap-1.5">
-            {[['', 'Toutes'], ['COMPLETED', 'Payées'], ['PENDING', 'À crédit'], ['CANCELLED', 'Annulées']].map(([k, l]) => (
+            {[['', 'Toutes'], ['COMPLETED', 'Payées'], ['PENDING', 'Non réglées'], ['CANCELLED', 'Annulées']].map(([k, l]) => (
               <button key={k} type="button" onClick={() => setStatut(k)}
                 className={`rounded-full px-3 py-1.5 text-sm font-medium ${statut === k ? 'bg-ink text-white' : 'text-muted hover:bg-canvas'}`}>{l}</button>
             ))}
@@ -119,6 +119,8 @@ export default function Ventes({ biz }) {
                       <p className="font-medium">{dateHeure(v.date)}</p>
                       <p className="text-xs text-muted">{v.vendeur || '—'}</p>
                       {v.ristourne > 0 && v.statut !== 'CANCELLED' && <p className="text-xs text-emerald-700">Ristourne {fcfa(v.ristourne)}</p>}
+                      {v.encaissePar && <p className="text-xs text-muted">Encaissée par {v.encaissePar}{v.parQr ? ' (QR)' : ''}</p>}
+                      {v.signalee && <p className="text-xs font-semibold text-red-700">Code QR refusé : à vérifier</p>}
                     </td>
                     <td className="px-4 py-3">
                       <p className="font-medium">{v.client || <span className="text-muted">Client de passage</span>}</p>
@@ -182,7 +184,7 @@ function Reglement({ biz, vente: v, onFermer, onRegle }) {
     setChargement(true);
     setErreur('');
     try {
-      onRegle(await apiVentes.regler(v.id, valeur, mode));
+      onRegle(await apiVentes.regler(v.id, valeur, mode, session.get()?.id));
       setMontant('');
     } catch (err) {
       setErreur(err.message);
@@ -192,7 +194,7 @@ function Reglement({ biz, vente: v, onFermer, onRegle }) {
   };
 
   return (
-    <Fenetre ouverte onFermer={onFermer} titre="Régler un crédit" sousTitre={`${v.client || v.telephone || 'Client'} · reste dû ${fcfa(v.credit)}`}
+    <Fenetre ouverte onFermer={onFermer} titre="Régler la commande" sousTitre={`${v.client || v.telephone || 'Client'} · reste dû ${fcfa(v.credit)}`}
       pied={<>
         <Bouton variante="secondaire" onClick={onFermer}>Retour</Bouton>
         <Bouton type="submit" form="form-reglement" chargement={chargement}>Enregistrer</Bouton>

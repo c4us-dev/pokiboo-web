@@ -62,7 +62,7 @@ export const structure = (s = {}) => ({
 
 export const STATUTS = {
   COMPLETED: { libelle: 'Payée', ton: 'ok' },
-  PENDING: { libelle: 'À crédit', ton: 'attention' },
+  PENDING: { libelle: 'Non réglée', ton: 'attention' },
   CANCELLED: { libelle: 'Annulée', ton: 'danger' },
 };
 
@@ -82,6 +82,9 @@ export const vente = (o = {}) => {
     vendeur: o.userName || '',
     points: Number(o.pointsAttribues) || 0,
     ristourne: Number(o.ristourne) || 0,
+    encaissePar: o.regleParNom || '',
+    parQr: o.valideParQr === true,
+    signalee: o.validationSignalee === true,
     date: o.orderDate || o.lastUpdated || '',
     lignes: (o.items || []).map((l) => ({
       nom: l.productName || 'Article',

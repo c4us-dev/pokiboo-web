@@ -38,11 +38,16 @@ export function droits(s = session.get()) {
 }
 
 /** L'utilisateur a-t-il accès à cette fonctionnalité ? */
-export const peut = (code, s = session.get()) => droits(s).includes(code);
+/** Le profil a-t-il cette fonctionnalité ? Avec une liste : au moins une. */
+export const peut = (code, s = session.get()) =>
+  Array.isArray(code) ? code.some((c) => droits(s).includes(c)) : droits(s).includes(code);
+
+/** Peut remplir un panier : Encaisser (payé) ou Vente à crédit (commande non réglée). */
+export const VENDRE = ['CAISSE', 'VENTE_CREDIT'];
 
 /** Première page qu'ouvre le profil après le choix du business (Réglages reste toujours accessible). */
 export function pageDAccueil(s = session.get()) {
-  const ordre = [['/caisse', 'CAISSE'], ['/ventes', 'VENTES_HISTORIQUE'], ['/catalogue', 'CATALOGUE'], ['/stock', 'STOCK_VOIR'],
+  const ordre = [['/caisse', VENDRE], ['/ventes', 'VENTES_HISTORIQUE'], ['/catalogue', 'CATALOGUE'], ['/stock', 'STOCK_VOIR'],
     ['/tableau', 'TABLEAU_BORD'], ['/depenses', 'DEPENSES'], ['/equipe', 'EQUIPE']];
   return ordre.find(([, d]) => peut(d, s))?.[0] || '/reglages';
 }
@@ -56,7 +61,7 @@ export const estProprietaire = (profil) => /super/i.test(profil || '') || String
 /** Session ouverte avant la gestion des profils : mêmes accès qu'avant, le temps du rafraîchissement. */
 function droitsHistoriques(profil) {
   const p = String(profil || '').toLowerCase();
-  const vente = ['CAISSE', 'VENTE_CREDIT', 'VENTES_HISTORIQUE', 'CREDIT_REGLER', 'STOCK_VOIR'];
+  const vente = ['CAISSE', 'VENTE_CREDIT', 'VENTES_HISTORIQUE', 'STOCK_VOIR'];
   const gestion = [...vente, 'STOCK', 'CATALOGUE', 'DEPENSES', 'TABLEAU_BORD'];
   const admin = [...gestion, 'VENTE_ANNULER', 'EQUIPE', 'REGLAGES'];
   if (estProprietaire(profil)) return [...admin, 'BUSINESS'];

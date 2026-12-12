@@ -7,7 +7,7 @@ import { session, peut } from '../lib/session';
 import { Vignette, Avatar } from './kit';
 
 const MENU = [
-  { chemin: '/caisse', libelle: 'Caisse', icone: ShoppingCart, droit: 'CAISSE' },
+  { chemin: '/caisse', libelle: 'Caisse', icone: ShoppingCart, droit: ['CAISSE', 'VENTE_CREDIT'] },
   { chemin: '/ventes', libelle: 'Ventes', icone: Receipt, droit: 'VENTES_HISTORIQUE' },
   { chemin: '/catalogue', libelle: 'Catalogue', icone: Tags, droit: 'CATALOGUE' },
   { chemin: '/stock', libelle: 'Stock', icone: Boxes, droit: 'STOCK_VOIR' },

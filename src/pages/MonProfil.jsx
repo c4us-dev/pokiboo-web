@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react';
-import { Banknote, Camera, HandCoins, Loader2, LogOut, Phone, Trash2, Wallet } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
+import { Banknote, Camera, HandCoins, Loader2, LogOut, Phone, Printer, QrCode, RefreshCw, Trash2, Wallet } from 'lucide-react';
 import { comptes, monMois } from '../lib/services';
 import { fcfa, isoMois, moisLong } from '../lib/format';
-import { session } from '../lib/session';
+import { peut, session } from '../lib/session';
 import { EnTete, deconnecter } from '../ui/Coque';
-import { Avatar, Bouton, Carte, Chargement, Erreur, Saisie, useDonnees } from '../ui/kit';
+import { Avatar, Bouton, Carte, Chargement, Erreur, Fenetre, Saisie, useDonnees } from '../ui/kit';
 import { useToast } from '../ui/toast';
 
 /** Profil de l'utilisateur connecté : qui il est, et ce qui lui revient ce mois-ci (salaire de base + ristourne). */
@@ -14,6 +15,24 @@ export default function MonProfil() {
   const [envoi, setEnvoi] = useState(false);
   const entree = useRef(null);
   const [mois, setMois] = useState(isoMois());
+  const encaisse = peut('CAISSE');
+  const [codeQr, setCodeQr] = useState('');
+  const [qrOuvert, setQrOuvert] = useState(false);
+
+  useEffect(() => {
+    if (!encaisse || !s.id) return;
+    comptes.codeValidation(s.id).then((r) => setCodeQr(r?.code || '')).catch(() => setCodeQr(''));
+  }, [encaisse, s.id]);
+
+  const nouveauCode = async () => {
+    if (!window.confirm("Nouveau code ? L'ancien (badge imprimé, photo) ne validera plus aucune commande.")) return;
+    try {
+      setCodeQr((await comptes.nouveauCodeValidation(s.id)).code);
+      notifier('Nouveau code QR créé.');
+    } catch (e) {
+      notifier(e.message, 'erreur');
+    }
+  };
   const { donnees: m, chargement, erreur, recharger } = useDonnees(() => monMois(s.id, mois), [s.id, mois]);
 
   /** Nouvelle photo (ou aucune) : enregistrée sur le serveur et dans la session. */
@@ -34,6 +53,18 @@ export default function MonProfil() {
 
   return (
     <>
+      <Fenetre ouverte={qrOuvert} onFermer={() => setQrOuvert(false)} titre="Mon code QR de validation"
+        sousTitre="Le vendeur le scanne avec l'app mobile pour faire passer sa commande à « réglée », même sans connexion."
+        pied={<>
+          <Bouton variante="fantome" onClick={nouveauCode}><RefreshCw size={16} /> Nouveau code</Bouton>
+          <Bouton onClick={() => window.print()}><Printer size={16} /> Imprimer le badge</Bouton>
+        </>}>
+        <div className="print-zone flex flex-col items-center gap-3 py-2 text-center">
+          {codeQr && <QRCodeSVG value={codeQr} size={240} level="M" marginSize={2} />}
+          <p className="text-lg font-bold">{s.nom}</p>
+          <p className="text-sm text-muted">{s.profil} · Pokiboo</p>
+        </div>
+      </Fenetre>
       <EnTete titre="Mon profil" sousTitre="Vos informations et ce qui vous revient ce mois-ci." />
       <div className="grid gap-6 lg:grid-cols-[360px_minmax(0,1fr)]">
         <Carte className="self-start overflow-hidden">
@@ -63,6 +94,13 @@ export default function MonProfil() {
                 <Camera size={18} className="text-muted" /> {s.photo ? 'Changer ma photo' : 'Ajouter une photo'}
               </button>
             </li>
+            {codeQr && (
+              <li>
+                <button type="button" onClick={() => setQrOuvert(true)} className="flex w-full items-center gap-3 px-5 py-3 text-left hover:bg-canvas">
+                  <QrCode size={18} className="text-muted" /> Mon code QR de validation
+                </button>
+              </li>
+            )}
             {s.photo && (
               <li>
                 <button type="button" onClick={() => changerPhoto(null)} disabled={envoi} className="flex w-full items-center gap-3 px-5 py-3 text-left hover:bg-canvas">
