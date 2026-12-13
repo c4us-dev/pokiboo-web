@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import {
-  Banknote, BarChart3, Boxes, ChevronsUpDown, Gift, LogOut, Menu, Receipt, Settings, ShoppingCart, Tags, UserCircle, Users, Wallet, X,
+  Banknote, BarChart3, Boxes, ChevronsUpDown, Gift, LogOut, Menu, Receipt, Settings, ShoppingCart, Tags, UserCircle, Users, Wallet, Wifi, WifiOff, X,
 } from 'lucide-react';
 import { aller } from '../lib/router';
 import { session, peut } from '../lib/session';
+import { useHorsLigne } from '../lib/connexion';
 import { Vignette, Avatar } from './kit';
 
 const MENU = [
@@ -114,6 +115,7 @@ export default function Coque({ chemin, biz, children }) {
         <span className="truncate font-bold">{biz.nom}</span>
       </header>
 
+      <BandeauConnexion />
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">{children}</main>
     </div>
   );
@@ -128,6 +130,31 @@ export function EnTete({ titre, sousTitre, children }) {
         {sousTitre && <p className="mt-1 text-sm text-muted">{sousTitre}</p>}
       </div>
       {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+    </div>
+  );
+}
+
+/** Bandeau en haut de page : hors connexion, puis « de retour en ligne » quelques secondes. */
+export function BandeauConnexion() {
+  const horsLigne = useHorsLigne();
+  const [retour, setRetour] = useState(false);
+  const [etaitHorsLigne, setEtaitHorsLigne] = useState(horsLigne);
+  if (horsLigne !== etaitHorsLigne) {
+    setEtaitHorsLigne(horsLigne);
+    if (!horsLigne) setRetour(true);
+  }
+  useEffect(() => {
+    if (!retour) return undefined;
+    const t = setTimeout(() => setRetour(false), 4000);
+    return () => clearTimeout(t);
+  }, [retour]);
+
+  if (!horsLigne && !retour) return null;
+  return (
+    <div role="status" className={`sticky top-0 z-20 flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold ${
+      horsLigne ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900'}`}>
+      {horsLigne ? <WifiOff size={16} /> : <Wifi size={16} />}
+      {horsLigne ? 'Pas de connexion internet : les données affichées peuvent ne pas être à jour.' : 'De retour en ligne.'}
     </div>
   );
 }

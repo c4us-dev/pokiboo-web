@@ -1,4 +1,6 @@
 /** Client HTTP de l'API Pokiboo (mêmes routes que l'application mobile). */
+import { connexion } from './connexion';
+
 export const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8080').replace(/\/$/, '');
 
 export class ApiError extends Error {
@@ -20,7 +22,36 @@ function messageErreur(data, status) {
   return `Erreur ${status}`;
 }
 
-export async function api(path, { method = 'GET', body, timeout = 20000, token } = {}) {
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Appel à l'API. Réseau faible : une lecture (GET) qui échoue faute de réseau est retentée
+ * 2 fois (après 1 s puis 3 s) ; un envoi (POST, PUT…) n'est jamais renvoyé tout seul, pour ne
+ * pas enregistrer deux fois la même vente.
+ */
+export async function api(path, { method = 'GET', body, timeout, token } = {}) {
+  const lecture = method === 'GET';
+  const attentes = lecture ? [1000, 3000] : [];
+  for (let essai = 0; ; essai += 1) {
+    try {
+      const r = await appel(path, { method, body, token, timeout: timeout ?? (lecture ? 15000 : 30000) });
+      connexion.signalerSucces();
+      return r;
+    } catch (e) {
+      if (e.status !== 0) {
+        connexion.signalerSucces(); // le serveur a répondu (erreur métier) : la connexion marche
+        throw e;
+      }
+      if (essai >= attentes.length) {
+        connexion.signalerEchec();
+        throw e;
+      }
+      await pause(attentes[essai]);
+    }
+  }
+}
+
+async function appel(path, { method, body, timeout, token }) {
   const headers = { Accept: 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;
   const isForm = body instanceof FormData;
@@ -37,7 +68,12 @@ export async function api(path, { method = 'GET', body, timeout = 20000, token }
       signal: ctrl.signal,
     });
   } catch {
-    throw new ApiError('Serveur injoignable. Vérifiez votre connexion.', 0);
+    throw new ApiError(
+      ctrl.signal.aborted
+        ? 'Le serveur met trop de temps à répondre. Vérifiez votre connexion et réessayez.'
+        : 'Pas de connexion internet. Vérifiez le réseau et réessayez.',
+      0,
+    );
   } finally {
     clearTimeout(timer);
   }

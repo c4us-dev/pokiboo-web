@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Receipt } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Banknote, CloudCheck, CloudOff, Receipt, RefreshCw } from 'lucide-react';
 import { ventes as apiVentes } from '../lib/services';
 import { vente, STATUTS } from '../lib/modeles';
 import { useModesPaiement } from '../lib/modesPaiement';
@@ -7,33 +7,95 @@ import { fcfa, dateHeure, isoJour } from '../lib/format';
 import { peut, session } from '../lib/session';
 import { EnTete } from '../ui/Coque';
 import { useToast } from '../ui/toast';
+import { useHorsLigne } from '../lib/connexion';
 import Recu from '../ui/Recu';
-import { Bouton, Carte, Chargement, Champ, Erreur, Fenetre, Liste, Pastille, Recherche, Saisie, Vide, useConfirmation, useDonnees } from '../ui/kit';
+import { Bouton, Carte, ChargementListe, Champ, Erreur, Fenetre, Liste, Pastille, Recherche, Saisie, Vide, useConfirmation, useDonnees } from '../ui/kit';
 
 const PERIODES = { jour: "Aujourd'hui", '7j': '7 jours', '30j': '30 jours', tout: 'Tout' };
+
+/** Mise à jour automatique de la liste tant que l'onglet est visible. */
+const INTERVALLE = 20000;
+const TONS = { COMPLETED: 'border-l-emerald-500', PENDING: 'border-l-amber-500', CANCELLED: 'border-l-red-400' };
+
+/** Plus grande date de mise à jour reçue, moins 2 minutes (marge entre horloges). */
+function reference(brutes, precedente) {
+  let max = null;
+  for (const b of brutes) {
+    const d = new Date(b.lastUpdated || 0);
+    if (!Number.isNaN(d.getTime()) && (!max || d > max)) max = d;
+  }
+  if (!max) return precedente;
+  const ref = new Date(max.getTime() - 120000).toISOString().slice(0, 19);
+  return precedente && precedente > ref ? precedente : ref;
+}
 
 export default function Ventes({ biz }) {
   const moi = session.get()?.id;
   const toutVoir = peut('VENTES_HISTORIQUE');
   const notifier = useToast();
   const [confirmer, fenetreConfirmation] = useConfirmation();
-  const { donnees, chargement, erreur, recharger, setDonnees } = useDonnees(
-    async () => (await apiVentes.duBusiness(biz.id)).map(vente)
-      // Sans l'historique, le vendeur ne voit que ses propres commandes (comme sur le téléphone)
-      .filter((v) => toutVoir || v.vendeurId === moi)
-      .sort((a, b) => String(b.date).localeCompare(String(a.date))),
-    [biz.id],
-  );
+  const depuis = useRef(null);
+  const [majLe, setMajLe] = useState(null);
+  // Sans l'historique, le vendeur ne voit que ses propres commandes (comme sur le téléphone)
+  const visibles = (brutes) => brutes.map(vente).filter((v) => toutVoir || v.vendeurId === moi);
+  const { donnees, chargement, erreur, recharger, setDonnees } = useDonnees(async () => {
+    const brutes = await apiVentes.duBusiness(biz.id);
+    depuis.current = reference(brutes, null);
+    setMajLe(new Date());
+    return trier(visibles(brutes));
+  }, [biz.id]);
   const [statut, setStatut] = useState('');
   const [periode, setPeriode] = useState('jour');
   const [q, setQ] = useState('');
   const [recu, setRecu] = useState(null);
+  const [detail, setDetail] = useState(null);
   const [reglement, setReglement] = useState(null);
+  const [miseAJour, setMiseAJour] = useState(false);
+  const horsLigne = useHorsLigne();
   const toutAnnuler = peut('VENTE_ANNULER');
   // Le vendeur annule sa propre commande tant qu'elle n'est pas validée (non réglée, rien encaissé)
   const annulable = (v) => v.statut !== 'CANCELLED'
     && (toutAnnuler || (v.vendeurId === moi && v.statut === 'PENDING' && v.paye === 0));
   const reglable = peut('CAISSE');
+
+  /** Récupère seulement les ventes modifiées et les fusionne dans la liste. */
+  const actualiser = async ({ silencieux } = {}) => {
+    if (!donnees || miseAJour) return;
+    setMiseAJour(true);
+    try {
+      const brutes = await apiVentes.modifieesDepuis(biz.id, depuis.current);
+      depuis.current = reference(brutes, depuis.current);
+      if (brutes.length) {
+        const recues = visibles(brutes);
+        const connus = new Set(donnees.map((v) => v.id));
+        const nouvelles = recues.filter((v) => !connus.has(v.id) && v.statut === 'PENDING' && v.vendeurId !== moi).length;
+        setDonnees((liste) => {
+          const parId = new Map((liste || []).map((v) => [v.id, v]));
+          for (const v of recues) parId.set(v.id, v);
+          return trier([...parId.values()]);
+        });
+        if (nouvelles > 0 && reglable) {
+          notifier(nouvelles === 1 ? 'Nouvelle commande à encaisser.' : `${nouvelles} nouvelles commandes à encaisser.`);
+        }
+      }
+      setMajLe(new Date());
+    } catch (e) {
+      if (!silencieux) notifier(e.message, 'erreur');
+    } finally {
+      setMiseAJour(false);
+    }
+  };
+  const actualiserRef = useRef(actualiser);
+  useEffect(() => { actualiserRef.current = actualiser; });
+  useEffect(() => {
+    const tic = () => document.visibilityState === 'visible' && actualiserRef.current({ silencieux: true });
+    const minuteur = setInterval(tic, INTERVALLE);
+    document.addEventListener('visibilitychange', tic);
+    return () => {
+      clearInterval(minuteur);
+      document.removeEventListener('visibilitychange', tic);
+    };
+  }, []);
 
   const dansPeriode = (v) => {
     if (periode === 'tout') return true;
@@ -43,12 +105,15 @@ export default function Ventes({ biz }) {
     const jours = periode === '7j' ? 7 : 30;
     return Date.now() - d.getTime() <= jours * 86400000;
   };
-
-  const liste = useMemo(() => {
+  const correspond = (v) => {
     const t = q.trim().toLowerCase();
-    return (donnees || []).filter((v) => dansPeriode(v) && (!statut || v.statut === statut)
-      && (!t || [v.id, v.client, v.telephone, v.vendeur].some((x) => String(x).toLowerCase().includes(t))));
-  }, [donnees, statut, periode, q]); // eslint-disable-line react-hooks/exhaustive-deps
+    return !t || [v.id, v.client, v.telephone, v.vendeur].some((x) => String(x).toLowerCase().includes(t));
+  };
+
+  const avantStatut = useMemo(() => (donnees || []).filter((v) => dansPeriode(v) && correspond(v)),
+    [donnees, periode, q]); // eslint-disable-line react-hooks/exhaustive-deps
+  const liste = useMemo(() => avantStatut.filter((v) => !statut || v.statut === statut), [avantStatut, statut]);
+  const compte = (k) => avantStatut.filter((v) => !k || v.statut === k).length;
 
   const totaux = useMemo(() => {
     const actives = (donnees || []).filter((v) => dansPeriode(v) && v.statut !== 'CANCELLED');
@@ -77,13 +142,38 @@ export default function Ventes({ biz }) {
     }
   };
 
+  const actions = (v, grand) => (
+    <>
+      {reglable && v.statut === 'PENDING' && (
+        <Bouton petit={!grand} className={grand ? 'flex-1' : ''} onClick={() => setReglement(v)}>
+          <Banknote size={16} /> {grand ? `Encaisser ${fcfa(v.credit)}` : 'Encaisser'}
+        </Bouton>
+      )}
+      <Bouton petit variante="secondaire" onClick={() => setDetail(v)}>Détail</Bouton>
+      <Bouton petit variante="secondaire" onClick={() => setRecu(v)}>Reçu</Bouton>
+      {annulable(v) && <Bouton petit variante="fantome" className="text-red-700" onClick={() => annuler(v)}>Annuler</Bouton>}
+    </>
+  );
+
+  const infos = (v) => (
+    <>
+      {v.ristourne > 0 && v.statut !== 'CANCELLED' && <p className="text-xs text-emerald-700">Ristourne {fcfa(v.ristourne)}</p>}
+      {v.encaissePar && <p className="text-xs text-muted">Encaissée par {v.encaissePar}{v.parQr ? ' (QR)' : ''}</p>}
+      {v.annuleePar && <p className="text-xs text-red-700">Annulée par {v.annuleePar}</p>}
+      {v.signalee && <p className="text-xs font-semibold text-red-700">Code QR refusé : à vérifier</p>}
+    </>
+  );
+
   return (
     <>
       <EnTete titre="Ventes" sousTitre="Historique, crédits clients et reçus.">
-        <Bouton variante="secondaire" petit onClick={recharger}>Actualiser</Bouton>
+        <EtatMiseAJour majLe={majLe} enCours={miseAJour} horsLigne={horsLigne} />
+        <Bouton variante="secondaire" petit onClick={() => actualiser()} disabled={miseAJour}>
+          <RefreshCw size={15} className={miseAJour ? 'animate-spin' : ''} /> Actualiser
+        </Bouton>
       </EnTete>
 
-      <div className="mb-6 grid gap-3 sm:grid-cols-3">
+      <div className="mb-6 grid grid-cols-3 gap-2 sm:gap-3">
         <Indicateur libelle={`Encaissé · ${PERIODES[periode].toLowerCase()}`} valeur={fcfa(totaux.encaisse)} />
         <Indicateur libelle="Ventes" valeur={totaux.nombre} />
         <Indicateur libelle="Crédits à recouvrer" valeur={fcfa(totaux.credit)} ton={totaux.credit > 0 ? 'attention' : ''} />
@@ -95,70 +185,107 @@ export default function Ventes({ biz }) {
           <Liste value={periode} onChange={(e) => setPeriode(e.target.value)} className="w-auto">
             {Object.entries(PERIODES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </Liste>
-          <div className="flex gap-1.5">
-            {[['', 'Toutes'], ['COMPLETED', 'Payées'], ['PENDING', 'Non réglées'], ['CANCELLED', 'Annulées']].map(([k, l]) => (
-              <button key={k} type="button" onClick={() => setStatut(k)}
-                className={`rounded-full px-3 py-1.5 text-sm font-medium ${statut === k ? 'bg-ink text-white' : 'text-muted hover:bg-canvas'}`}>{l}</button>
-            ))}
+          <div className="flex flex-wrap gap-1.5">
+            {[['', 'Toutes'], ['PENDING', 'Non réglées'], ['COMPLETED', 'Payées'], ['CANCELLED', 'Annulées']].map(([k, l]) => {
+              const n = compte(k);
+              const choisi = statut === k;
+              const alerte = k === 'PENDING' && n > 0;
+              return (
+                <button key={k} type="button" onClick={() => setStatut(k)}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium ${choisi ? 'bg-ink text-white' : 'text-muted hover:bg-canvas'}`}>
+                  {l}
+                  <span className={`num rounded-full px-1.5 text-xs font-bold ${
+                    choisi ? 'bg-white/20 text-white' : alerte ? 'bg-amber-500 text-white' : 'bg-canvas text-muted'}`}>{n}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
         <div className="p-4 pt-0"><Erreur message={erreur} onReessayer={recharger} /></div>
 
-        {chargement && !donnees ? <Chargement /> : liste.length === 0 ? (
+        {chargement && !donnees ? <ChargementListe /> : liste.length === 0 ? (
           <Vide icone={Receipt} titre="Aucune vente" texte="Aucune vente ne correspond à ces filtres." />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-muted">
-                  <th className="px-4 py-3 font-semibold">Date</th>
-                  <th className="px-4 py-3 font-semibold">Client</th>
-                  <th className="px-4 py-3 font-semibold">Articles</th>
-                  <th className="px-4 py-3 font-semibold">Paiement</th>
-                  <th className="px-4 py-3 text-right font-semibold">Montant</th>
-                  <th className="px-4 py-3 font-semibold">Statut</th>
-                  <th className="px-4 py-3" />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {liste.map((v) => (
-                  <tr key={v.id} className="hover:bg-canvas/60">
-                    <td className="whitespace-nowrap px-4 py-3">
-                      <p className="font-medium">{dateHeure(v.date)}</p>
-                      <p className="text-xs text-muted">{v.vendeur || '—'}</p>
-                      {v.ristourne > 0 && v.statut !== 'CANCELLED' && <p className="text-xs text-emerald-700">Ristourne {fcfa(v.ristourne)}</p>}
-                      {v.encaissePar && <p className="text-xs text-muted">Encaissée par {v.encaissePar}{v.parQr ? ' (QR)' : ''}</p>}
-                      {v.annuleePar && <p className="text-xs text-red-700">Annulée par {v.annuleePar}</p>}
-                      {v.signalee && <p className="text-xs font-semibold text-red-700">Code QR refusé : à vérifier</p>}
-                    </td>
-                    <td className="px-4 py-3">
-                      <p className="font-medium">{v.client || <span className="text-muted">Client de passage</span>}</p>
-                      {v.telephone && <p className="text-xs text-muted">{v.telephone}</p>}
-                    </td>
-                    <td className="max-w-56 px-4 py-3 text-muted">
-                      <p className="truncate">{v.lignes.map((l) => `${l.quantite}× ${l.nom}`).join(', ') || '—'}</p>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3">{v.statut === 'PENDING' && v.paye === 0 ? '—' : v.mode}</td>
-                    <td className="num whitespace-nowrap px-4 py-3 text-right">
-                      <p className="font-bold">{fcfa(v.total)}</p>
-                      {v.credit > 0 && <p className="text-xs font-medium text-amber-700">Reste {fcfa(v.credit)}</p>}
-                    </td>
-                    <td className="px-4 py-3"><Pastille ton={STATUTS[v.statut]?.ton}>{STATUTS[v.statut]?.libelle || v.statut}</Pastille></td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right">
-                      <div className="flex justify-end gap-1.5">
-                        {reglable && v.statut === 'PENDING' && <Bouton petit onClick={() => setReglement(v)}>Régler</Bouton>}
-                        <Bouton petit variante="secondaire" onClick={() => setRecu(v)}>Reçu</Bouton>
-                        {annulable(v) && <Bouton petit variante="fantome" className="text-red-700" onClick={() => annuler(v)}>Annuler</Bouton>}
+          <>
+            {/* Téléphone et petite tablette : une carte par vente */}
+            <ul className="divide-y divide-line md:hidden">
+              {liste.map((v) => (
+                <li key={v.id} className={`border-l-4 px-4 py-3 ${TONS[v.statut] || 'border-l-line'}`}>
+                  <button type="button" onClick={() => setDetail(v)} className="block w-full text-left">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate font-bold">{v.client || <span className="text-muted">Client de passage</span>}</p>
+                        <p className="text-xs text-muted">{heure(v.date)}{v.vendeur ? ` · par ${v.vendeur}` : ''}</p>
                       </div>
-                    </td>
+                      <div className="shrink-0 text-right">
+                        <p className="num text-base font-extrabold">{fcfa(v.total)}</p>
+                        <Pastille ton={STATUTS[v.statut]?.ton}>{STATUTS[v.statut]?.libelle || v.statut}</Pastille>
+                      </div>
+                    </div>
+                    <p className="mt-1.5 truncate text-sm text-ink/80">{resume(v)}</p>
+                    {v.statut === 'PENDING' && v.paye > 0 && <p className="text-xs font-semibold text-amber-700">Déjà payé {fcfa(v.paye)} · reste {fcfa(v.credit)}</p>}
+                    {infos(v)}
+                  </button>
+                  <div className="mt-2.5 flex flex-wrap gap-1.5">{actions(v, true)}</div>
+                </li>
+              ))}
+            </ul>
+
+            {/* Ordinateur : tableau */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-muted">
+                    <th className="px-4 py-3 font-semibold">Date</th>
+                    <th className="px-4 py-3 font-semibold">Client</th>
+                    <th className="px-4 py-3 font-semibold">Articles</th>
+                    <th className="hidden px-4 py-3 font-semibold 2xl:table-cell">Paiement</th>
+                    <th className="px-4 py-3 text-right font-semibold">Montant</th>
+                    <th className="px-4 py-3 font-semibold">Statut</th>
+                    <th className="px-4 py-3" />
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {liste.map((v) => (
+                    <tr key={v.id} className="cursor-pointer hover:bg-canvas/60" onClick={() => setDetail(v)}>
+                      <td className={`whitespace-nowrap border-l-4 px-4 py-3 ${TONS[v.statut] || 'border-l-line'}`}>
+                        <p className="font-medium">{dateHeure(v.date)}</p>
+                        <p className="text-xs text-muted">{v.vendeur || '—'}</p>
+                        {infos(v)}
+                      </td>
+                      <td className="px-4 py-3">
+                        <p className="whitespace-nowrap font-medium">{v.client || <span className="text-muted">Client de passage</span>}</p>
+                        {v.telephone && <p className="text-xs text-muted">{v.telephone}</p>}
+                      </td>
+                      <td className="max-w-48 px-4 py-3 text-muted">
+                        <p className="truncate">{v.lignes.map((l) => `${l.quantite}× ${l.nom}`).join(', ') || '—'}</p>
+                      </td>
+                      <td className="hidden whitespace-nowrap px-4 py-3 2xl:table-cell">{v.statut === 'PENDING' && v.paye === 0 ? '—' : v.mode}</td>
+                      <td className="num whitespace-nowrap px-4 py-3 text-right">
+                        <p className="font-bold">{fcfa(v.total)}</p>
+                        {v.credit > 0 && <p className="text-xs font-medium text-amber-700">Reste {fcfa(v.credit)}</p>}
+                      </td>
+                      <td className="px-4 py-3"><Pastille ton={STATUTS[v.statut]?.ton}>{STATUTS[v.statut]?.libelle || v.statut}</Pastille></td>
+                      <td className="whitespace-nowrap px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex justify-end gap-1.5">{actions(v, false)}</div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </Carte>
 
+      <Fenetre ouverte={!!detail} onFermer={() => setDetail(null)} titre="Détail de la vente"
+        sousTitre={detail ? [detail.client || 'Client de passage', detail.telephone, dateHeure(detail.date)].filter(Boolean).join(' · ') : ''}
+        pied={detail && <>
+          <Bouton variante="secondaire" onClick={() => setDetail(null)}>Fermer</Bouton>
+          {reglable && detail.statut === 'PENDING' && <Bouton onClick={() => { setReglement(detail); setDetail(null); }}>Encaisser {fcfa(detail.credit)}</Bouton>}
+        </>}>
+        {detail && <DetailArticles vente={detail} />}
+      </Fenetre>
       <Reglement biz={biz} vente={reglement} onFermer={() => setReglement(null)} onRegle={(brut) => { remplacer(brut); setReglement(null); notifier('Règlement enregistré.'); }} />
       <Recu vente={recu} biz={biz} onFermer={() => setRecu(null)} />
       {fenetreConfirmation}
@@ -166,11 +293,30 @@ export default function Ventes({ biz }) {
   );
 }
 
+const trier = (l) => l.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+const resume = (v) => {
+  const n = v.lignes.reduce((s, l) => s + l.quantite, 0);
+  const noms = v.lignes.slice(0, 3).map((l) => l.nom).join(', ');
+  return `${n} article${n > 1 ? 's' : ''}${noms ? ` · ${noms}` : ''}${v.lignes.length > 3 ? '…' : ''}`;
+};
+const heure = (d) => {
+  const x = new Date(d);
+  return Number.isNaN(x.getTime()) ? '' : x.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+};
+
+/** « À jour · 08:53 », « Mise à jour… » ou « Hors connexion » : on sait si la liste est fraîche. */
+function EtatMiseAJour({ majLe, enCours, horsLigne }) {
+  const h = majLe ? majLe.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
+  if (enCours) return <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700"><RefreshCw size={13} className="animate-spin" /> Mise à jour…</span>;
+  if (horsLigne) return <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700"><CloudOff size={14} /> Hors connexion{h ? ` · dernière mise à jour ${h}` : ''}</span>;
+  return <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700"><CloudCheck size={14} /> À jour{h ? ` · ${h}` : ''}</span>;
+}
+
 export function Indicateur({ libelle, valeur, ton, detail }) {
   return (
-    <Carte className="p-4">
-      <p className="text-sm text-muted">{libelle}</p>
-      <p className={`num mt-1 text-2xl font-extrabold ${ton === 'attention' ? 'text-amber-700' : ton === 'ok' ? 'text-emerald-700' : ton === 'danger' ? 'text-red-700' : 'text-ink'}`}>{valeur}</p>
+    <Carte className="p-3 sm:p-4">
+      <p className="text-xs text-muted sm:text-sm">{libelle}</p>
+      <p className={`num mt-1 text-sm font-extrabold sm:text-2xl ${ton === 'attention' ? 'text-amber-700' : ton === 'ok' ? 'text-emerald-700' : ton === 'danger' ? 'text-red-700' : 'text-ink'}`}>{valeur}</p>
       {detail && <p className="mt-1 text-xs text-muted">{detail}</p>}
     </Carte>
   );

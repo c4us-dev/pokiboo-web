@@ -1,23 +1,26 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { aller, useChemin } from './lib/router';
 import { session, peut, pageDAccueil } from './lib/session';
 import { profils } from './lib/services';
 import Coque from './ui/Coque';
 import Connexion from './pages/Connexion';
-import Inscription from './pages/Inscription';
 import MesBusiness from './pages/MesBusiness';
-import Caisse from './pages/Caisse';
-import Ventes from './pages/Ventes';
-import Catalogue from './pages/Catalogue';
-import Stock from './pages/Stock';
-import TableauDeBord from './pages/TableauDeBord';
-import Depenses from './pages/Depenses';
-import Equipe from './pages/Equipe';
-import Reglages from './pages/Reglages';
-import Fidelite from './pages/Fidelite';
-import Paie from './pages/Paie';
-import MonProfil from './pages/MonProfil';
-import Admin from './pages/admin/Admin';
+import { ChargementPage } from './ui/kit';
+
+// Chaque page n'est téléchargée qu'à sa première ouverture : premier affichage plus rapide sur un réseau lent
+const Inscription = lazy(() => import('./pages/Inscription'));
+const Caisse = lazy(() => import('./pages/Caisse'));
+const Ventes = lazy(() => import('./pages/Ventes'));
+const Catalogue = lazy(() => import('./pages/Catalogue'));
+const Stock = lazy(() => import('./pages/Stock'));
+const TableauDeBord = lazy(() => import('./pages/TableauDeBord'));
+const Depenses = lazy(() => import('./pages/Depenses'));
+const Equipe = lazy(() => import('./pages/Equipe'));
+const Reglages = lazy(() => import('./pages/Reglages'));
+const Fidelite = lazy(() => import('./pages/Fidelite'));
+const Paie = lazy(() => import('./pages/Paie'));
+const MonProfil = lazy(() => import('./pages/MonProfil'));
+const Admin = lazy(() => import('./pages/admin/Admin'));
 import { business } from './lib/services';
 import { structure } from './lib/modeles';
 import { useToast } from './ui/toast';
@@ -45,8 +48,8 @@ export default function App() {
   useBusinessUtilisable(chemin.startsWith('/admin') ? null : biz?.id, chemin, () => rafraichir((n) => n + 1));
   useDroitsAJour(s && !chemin.startsWith('/admin') ? s.profil : null, () => rafraichir((n) => n + 1));
 
-  if (chemin === '/admin' || chemin.startsWith('/admin/')) return <Admin chemin={chemin} />;
-  if (chemin === '/inscription') return <Inscription />;
+  if (chemin === '/admin' || chemin.startsWith('/admin/')) return <Suspense fallback={<ChargementPage />}><Admin chemin={chemin} /></Suspense>;
+  if (chemin === '/inscription') return <Suspense fallback={<ChargementPage />}><Inscription /></Suspense>;
   if (!s) {
     if (chemin !== '/connexion') aller('/connexion');
     return <Connexion onConnecte={() => rafraichir((n) => n + 1)} />;
@@ -68,7 +71,9 @@ export default function App() {
   const Page = page.composant;
   return (
     <Coque chemin={chemin} biz={biz}>
-      <Page biz={biz} key={biz.id} />
+      <Suspense fallback={<ChargementPage />}>
+        <Page biz={biz} key={biz.id} />
+      </Suspense>
     </Coque>
   );
 }
