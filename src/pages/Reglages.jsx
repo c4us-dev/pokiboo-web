@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Check, KeyRound, Store, Wallet } from 'lucide-react';
-import { business, comptes } from '../lib/services';
+import { Check, KeyRound, Store, UserRound, Wallet } from 'lucide-react';
+import { business, collecteClient, comptes } from '../lib/services';
 import { structure } from '../lib/modeles';
 import { jour } from '../lib/format';
 import { session, peut } from '../lib/session';
@@ -20,6 +20,7 @@ export default function Reglages({ biz }) {
             <Carte className="p-5 text-sm text-muted">Seuls les administrateurs peuvent modifier les informations du business.</Carte>
           )}
           <ModesPaiement biz={biz} modifiable={peut('REGLAGES')} />
+          <InfosClients biz={biz} modifiable={peut('REGLAGES')} />
         </div>
         <div className="space-y-6">
           <Abonnement biz={biz} />
@@ -169,6 +170,48 @@ function ChangerPin() {
         </div>
         <Bouton type="submit" variante="sombre" chargement={chargement} className="w-full">Changer mon code</Bouton>
       </form>
+    </Carte>
+  );
+}
+
+function InfosClients({ biz, modifiable }) {
+  const notifier = useToast();
+  const { donnees: actif, chargement, erreur, recharger, setDonnees } = useDonnees(() => collecteClient.lire(biz.id), [biz.id]);
+  const [envoi, setEnvoi] = useState(false);
+
+  const basculer = async () => {
+    setEnvoi(true);
+    try {
+      const nouveau = await collecteClient.definir(biz.id, !actif);
+      setDonnees(nouveau);
+      notifier(nouveau ? 'Le nom et le numéro du client seront demandés à chaque vente.' : 'Plus rien ne sera demandé au client.');
+    } catch (e) {
+      notifier(e.message, 'erreur');
+    } finally {
+      setEnvoi(false);
+    }
+  };
+
+  return (
+    <Carte className="p-5">
+      <div className="flex items-start gap-4">
+        <div className="min-w-0 flex-1">
+          <h2 className="flex items-center gap-2 font-bold"><UserRound size={18} /> Infos des clients</h2>
+          <p className="mt-1 text-sm text-muted">
+            Activé : le nom et le numéro du client sont demandés à chaque vente (web et application).
+            Désactivé : rien n'est demandé au client.
+          </p>
+        </div>
+        {chargement && actif == null ? <Chargement /> : (
+          <button type="button" role="switch" aria-checked={!!actif} aria-label="Demander les infos du client"
+            disabled={!modifiable || envoi} onClick={basculer}
+            className={`relative mt-1 h-7 w-12 shrink-0 rounded-full transition ${actif ? 'bg-brand' : 'bg-line'} ${!modifiable || envoi ? 'opacity-60' : 'cursor-pointer'}`}>
+            <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${actif ? 'left-[22px]' : 'left-0.5'}`} />
+          </button>
+        )}
+      </div>
+      {erreur && <div className="mt-3"><Erreur message={erreur} onReessayer={recharger} /></div>}
+      {!modifiable && <p className="mt-2 text-xs text-muted">Seul un administrateur peut changer ce réglage.</p>}
     </Carte>
   );
 }

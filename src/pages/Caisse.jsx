@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Banknote, Minus, Plus, ScanBarcode, ShoppingCart, Trash2, X } from 'lucide-react';
-import { categories as apiCategories, produits as apiProduits, ventes } from '../lib/services';
+import { categories as apiCategories, collecteClient, produits as apiProduits, ventes } from '../lib/services';
 import { categorie, produit, vente as lireVente } from '../lib/modeles';
 import { estEspeces, useModesPaiement } from '../lib/modesPaiement';
 import LogoPaiement from '../ui/LogoPaiement';
@@ -223,6 +223,9 @@ function Paiement({ ouverte, onFermer, biz, panier, total, onVendu }) {
   const aCredit = peut('VENTE_CREDIT');
   const [mode, setMode] = useState('');
   const [client, setClient] = useState('');
+  const [telephone, setTelephone] = useState('');
+  // Réglage de l'admin : nom et numéro demandés à chaque vente, sinon rien
+  const { donnees: collecte } = useDonnees(() => collecteClient.lire(biz.id), [biz.id]);
   const [recu, setRecu] = useState('');
   const [chargement, setChargement] = useState(false);
   const [erreur, setErreur] = useState('');
@@ -243,13 +246,17 @@ function Paiement({ ouverte, onFermer, biz, panier, total, onVendu }) {
 
   const valider = async (e) => {
     e.preventDefault();
-    if (credit && !client.trim()) return setErreur('Pour une vente à crédit, indiquez le nom du client.');
+    if (collecte) {
+      if (!client.trim()) return setErreur('Indiquez le nom du client.');
+      if (telephone.replace(/\D/g, '').length < 8) return setErreur('Indiquez le numéro du client (8 chiffres au moins).');
+    }
     setChargement(true);
     setErreur('');
     const s = session.get();
     const commande = {
       id: `CMD-${Date.now()}-${biz.id}`,
-      customerName: client.trim(),
+      customerName: collecte ? client.trim() : '',
+      customerNum: collecte ? telephone.trim() : '',
       totalAmount: total,
       // Le serveur reconnaît une vente à crédit à son mode de paiement « PENDING »
       paymentMethod: credit ? 'PENDING' : mode,
@@ -266,6 +273,7 @@ function Paiement({ ouverte, onFermer, biz, panier, total, onVendu }) {
       v.lignes = panier.map((l) => ({ id: l.id, nom: l.nom, quantite: l.quantite, prix: l.prix }));
       notifier(credit ? `Vente à crédit enregistrée : ${fcfa(total)}` : `Vente encaissée : ${fcfa(total)}`);
       setClient('');
+      setTelephone('');
       setMode('Espèces');
       onVendu(v);
     } catch (err) {
@@ -301,8 +309,12 @@ function Paiement({ ouverte, onFermer, biz, panier, total, onVendu }) {
             <Saisie inputMode="numeric" value={recu} onChange={(e) => setRecu(e.target.value.replace(/[^\d\s]/g, ''))} placeholder={String(total)} />
           </Champ>
         )}
-        {/* Numéro du client : pas collecté tant que les points clients ne sont pas proposés */}
-        <Champ label={credit ? 'Nom du client' : 'Client (facultatif)'}><Saisie value={client} onChange={(e) => setClient(e.target.value)} /></Champ>
+        {collecte && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Champ label="Nom du client"><Saisie value={client} onChange={(e) => setClient(e.target.value)} /></Champ>
+            <Champ label="Numéro du client"><Saisie type="tel" inputMode="tel" value={telephone} onChange={(e) => setTelephone(e.target.value)} placeholder="70 00 00 00" /></Champ>
+          </div>
+        )}
       </form>
     </Fenetre>
   );

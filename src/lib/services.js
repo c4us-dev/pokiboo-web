@@ -38,6 +38,12 @@ export const comptes = {
 };
 
 // ------------------------------------------------------------------ business (structures)
+/** Réglage du business : demander le nom et le numéro du client à chaque vente. */
+export const collecteClient = {
+  lire: async (id) => (await api(`/structure/${enc(id)}/collecte-client`))?.actif === true,
+  definir: async (id, actif) => (await api(`/structure/${enc(id)}/collecte-client`, { method: 'PUT', body: { actif } }))?.actif === true,
+};
+
 export const business = {
   duUtilisateur: async (userId) => liste(await api(`/structure/user/${enc(userId)}`)),
   lire: (id) => api(`/structure/${enc(id)}`),

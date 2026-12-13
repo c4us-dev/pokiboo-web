@@ -210,6 +210,7 @@ function Reglement({ biz, vente: v, onFermer, onRegle }) {
       </>}>
       <form id="form-reglement" onSubmit={valider} className="space-y-4">
         <Erreur message={erreur} />
+        <DetailArticles vente={v} />
         <Champ label="Montant payé" aide="Laissez vide pour solder la totalité.">
           <Saisie inputMode="numeric" value={montant} placeholder={String(v.credit)} onChange={(e) => setMontant(e.target.value.replace(/[^\d\s]/g, ''))} />
         </Champ>
@@ -220,5 +221,32 @@ function Reglement({ biz, vente: v, onFermer, onRegle }) {
         </Champ>
       </form>
     </Fenetre>
+  );
+}
+
+/** Contenu de la commande, à vérifier avant de la valider. */
+function DetailArticles({ vente: v }) {
+  return (
+    <div className="rounded-xl border border-line">
+      <p className="border-b border-line px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted">
+        Contenu · vendu par {v.vendeur || '—'}
+      </p>
+      <ul className="divide-y divide-line text-sm">
+        {v.lignes.map((l, i) => (
+          <li key={i} className="flex items-center gap-3 px-3 py-2">
+            <span className="num w-10 shrink-0 font-bold">{l.quantite}×</span>
+            <span className="min-w-0 flex-1 truncate">{l.nom}</span>
+            <span className="num shrink-0 text-muted">{fcfa(l.prix)}</span>
+            <span className="num w-24 shrink-0 text-right font-semibold">{fcfa(l.quantite * l.prix)}</span>
+          </li>
+        ))}
+        {v.lignes.length === 0 && <li className="px-3 py-2 text-muted">Aucun article</li>}
+      </ul>
+      <div className="space-y-0.5 border-t border-line px-3 py-2 text-sm">
+        <p className="flex justify-between font-bold"><span>Total</span><span className="num">{fcfa(v.total)}</span></p>
+        {v.paye > 0 && <p className="flex justify-between text-muted"><span>Déjà payé</span><span className="num">{fcfa(v.paye)}</span></p>}
+        <p className="flex justify-between text-amber-700"><span>Reste à payer</span><span className="num">{fcfa(v.credit)}</span></p>
+      </div>
+    </div>
   );
 }
