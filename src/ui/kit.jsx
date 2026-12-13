@@ -72,13 +72,45 @@ export function Pastille({ ton = 'neutre', children }) {
     danger: 'bg-red-50 text-red-700',
     marque: 'bg-brand-soft text-brand-dark',
   };
-  return <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${tons[ton]}`}>{children}</span>;
+  return <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${tons[ton]}`}>{children}</span>;
 }
 
 export function Chargement({ texte = 'Chargement…', plein }) {
   return (
     <div className={`flex items-center justify-center gap-3 text-sm text-muted ${plein ? 'min-h-[60vh]' : 'py-16'}`}>
       <Loader2 size={20} className="animate-spin text-brand" /> {texte}
+    </div>
+  );
+}
+
+/** Bloc gris animé qui tient la place du contenu pendant le chargement. */
+export function Squelette({ className = '' }) {
+  return <div className={`animate-pulse rounded-lg bg-line/70 ${className}`} />;
+}
+
+/** Page en cours de chargement : la forme de la page apparaît tout de suite (titre, cartes, lignes). */
+export function ChargementPage() {
+  return (
+    <div aria-busy="true" aria-label="Chargement" className="space-y-6">
+      <div className="space-y-2">
+        <Squelette className="h-7 w-48" />
+        <Squelette className="h-4 w-32" />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-3">
+        {[0, 1, 2].map((i) => <Squelette key={i} className="h-24" />)}
+      </div>
+      <div className="space-y-3">
+        {[0, 1, 2, 3].map((i) => <Squelette key={i} className="h-16" />)}
+      </div>
+    </div>
+  );
+}
+
+/** Liste en cours de chargement. */
+export function ChargementListe({ lignes = 4 }) {
+  return (
+    <div aria-busy="true" aria-label="Chargement" className="space-y-3 p-4">
+      {Array.from({ length: lignes }, (_, i) => <Squelette key={i} className="h-16" />)}
     </div>
   );
 }
