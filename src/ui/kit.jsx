@@ -1,3 +1,4 @@
+import { alleger, srcSetImage, tailleImage } from '../lib/images';
 import { useEffect, useRef, useState } from 'react';
 import { ImagePlus, Loader2, Package, X } from 'lucide-react';
 import { photoUtilisateur } from '../lib/modeles';
@@ -205,7 +206,11 @@ export function useConfirmation() {
 }
 
 /** Photo d'un produit, d'une catégorie ou d'un business, avec repli sur une icône. */
-export function Vignette({ src, alt = '', icone: Icone = Package, className = 'h-12 w-12', taille = 20 }) {
+/**
+ * Photo (produit, catégorie, business) dans un cadre fixe. {@code sizes} : largeur affichée, pour que le
+ * navigateur télécharge la plus petite taille qui suffit (par défaut : une vignette).
+ */
+export function Vignette({ src, alt = '', icone: Icone = Package, className = 'h-12 w-12', taille = 20, sizes = '64px' }) {
   const [echec, setEchec] = useState(false);
   useEffect(() => setEchec(false), [src]);
   if (!src || echec) {
@@ -215,7 +220,10 @@ export function Vignette({ src, alt = '', icone: Icone = Package, className = 'h
       </div>
     );
   }
-  return <img src={src} alt={alt} loading="lazy" onError={() => setEchec(true)} className={`shrink-0 rounded-xl object-cover bg-canvas ${className}`} />;
+  return (
+    <img src={tailleImage(src, 160)} srcSet={srcSetImage(src)} sizes={sizes} alt={alt} loading="lazy" decoding="async"
+      onError={() => setEchec(true)} className={`shrink-0 rounded-xl object-cover bg-canvas ${className}`} />
+  );
 }
 
 /** Choix d'une photo avec aperçu. */
@@ -235,13 +243,13 @@ export function ChoixPhoto({ fichier, urlActuelle, onChange, libelle = 'Ajouter 
       )}
       <span className="text-sm">
         <span className="block font-semibold text-ink">{image ? 'Changer la photo' : libelle}</span>
-        <span className="text-muted">JPG ou PNG, 5 Mo maximum</span>
+        <span className="text-muted">JPG ou PNG · allégée automatiquement avant l'envoi</span>
       </span>
       <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only"
-        onChange={(e) => {
-          const f = e.target.files?.[0];
+        onChange={async (e) => {
+          const f = e.target.files?.[0] ? await alleger(e.target.files[0]) : null;
           if (f && f.size > 5 * 1024 * 1024) return alert('Photo trop lourde (5 Mo maximum).');
-          onChange(f || null);
+          onChange(f);
         }} />
     </label>
   );
@@ -278,7 +286,7 @@ export function useDonnees(charger, deps = []) {
 export function Avatar({ nom, photo, className = 'h-10 w-10' }) {
   const [echec, setEchec] = useState(false);
   const src = photo ? photoUtilisateur(photo) : '';
-  if (src && !echec) return <img src={src} alt="" onError={() => setEchec(true)} className={`${className} shrink-0 rounded-full object-cover`} />;
+  if (src && !echec) return <img src={tailleImage(src, 160)} alt="" loading="lazy" decoding="async" onError={() => setEchec(true)} className={`${className} shrink-0 rounded-full object-cover`} />;
   return (
     <div className={`${className} flex shrink-0 items-center justify-center rounded-full bg-brand font-bold text-white`}>
       {(nom || '?').charAt(0).toUpperCase()}

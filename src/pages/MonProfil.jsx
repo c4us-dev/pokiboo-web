@@ -1,3 +1,4 @@
+import { alleger } from '../lib/images';
 import { useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Banknote, Camera, HandCoins, Loader2, LogOut, Phone, Printer, QrCode, RefreshCw, Trash2, Wallet } from 'lucide-react';
@@ -83,7 +84,7 @@ export default function MonProfil() {
                 </span>
               </button>
               <input ref={entree} type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
-                onChange={(e) => e.target.files?.[0] && changerPhoto(e.target.files[0])} />
+                onChange={async (e) => e.target.files?.[0] && changerPhoto(await alleger(e.target.files[0], { max: 800 }))} />
               <div className="min-w-0">
                 <p className="truncate text-lg font-bold">{s.nom}</p>
                 <p className="truncate text-sm text-white/85">{s.profil}</p>
