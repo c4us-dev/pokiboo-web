@@ -190,7 +190,8 @@ export default function Caisse({ biz }) {
                 return (
                   <button key={p.id} type="button" onClick={() => ajouter(p)}
                     className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-white text-left transition hover:border-brand hover:shadow-md active:scale-[0.98]">
-                    <Vignette src={p.photo} alt="" className="aspect-[4/3] w-full rounded-none" taille={28} />
+                    <Vignette src={p.photo} alt="" className="aspect-[4/3] w-full rounded-none" taille={28}
+                      sizes="(min-width: 1280px) 220px, (min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw" />
                     <div className="flex flex-1 flex-col p-3">
                       <p className="line-clamp-2 text-sm font-semibold leading-snug">{p.nom}</p>
                       <div className="mt-auto flex flex-wrap items-end justify-between gap-x-2 gap-y-0.5 pt-2">
