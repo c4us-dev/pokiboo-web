@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Banknote, CloudCheck, CloudOff, Receipt, RefreshCw } from 'lucide-react';
+import { Banknote, ChevronLeft, ChevronRight, CloudCheck, CloudOff, Receipt, RefreshCw } from 'lucide-react';
 import { ventes as apiVentes } from '../lib/services';
 import { vente, STATUTS } from '../lib/modeles';
 import { useModesPaiement } from '../lib/modesPaiement';
@@ -11,7 +11,13 @@ import { useHorsLigne } from '../lib/connexion';
 import Recu from '../ui/Recu';
 import { Bouton, Carte, ChargementListe, Champ, Erreur, Fenetre, Liste, Pastille, Recherche, Saisie, Vide, useConfirmation, useDonnees } from '../ui/kit';
 
-const PERIODES = { jour: "Aujourd'hui", '7j': '7 jours', '30j': '30 jours', tout: 'Tout' };
+const PERIODES = { jour: "Aujourd'hui", date: 'Choisir une date…', '7j': '7 jours', '30j': '30 jours', tout: 'Tout' };
+const PAR_PAGE = [20, 50, 100];
+
+/** « mardi 12 décembre 2026 » pour une date AAAA-MM-JJ. */
+const jourLong = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+/** Jour AAAA-MM-JJ décalé de n jours. */
+const decaler = (iso, n) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return isoJour(d); };
 
 /** Mise à jour automatique de la liste tant que l'onglet est visible. */
 const INTERVALLE = 20000;
@@ -37,7 +43,9 @@ export default function Ventes({ biz }) {
   const depuis = useRef(null);
   const [majLe, setMajLe] = useState(null);
   // Sans l'historique, le vendeur ne voit que ses propres commandes (comme sur le téléphone)
-  const visibles = (brutes) => brutes.map(vente).filter((v) => toutVoir || v.vendeurId === moi);
+  // (filtré à l'affichage, pas au chargement : un droit retiré s'applique aussitôt)
+  const visibles = (brutes) => brutes.map(vente);
+  const estVisible = (v) => toutVoir || v.vendeurId === moi;
   const { donnees, chargement, erreur, recharger, setDonnees } = useDonnees(async () => {
     const brutes = await apiVentes.duBusiness(biz.id);
     depuis.current = reference(brutes, null);
@@ -46,6 +54,7 @@ export default function Ventes({ biz }) {
   }, [biz.id]);
   const [statut, setStatut] = useState('');
   const [periode, setPeriode] = useState('jour');
+  const [jour, setJour] = useState(() => isoJour());
   const [q, setQ] = useState('');
   const [recu, setRecu] = useState(null);
   const [detail, setDetail] = useState(null);
@@ -68,7 +77,7 @@ export default function Ventes({ biz }) {
       if (brutes.length) {
         const recues = visibles(brutes);
         const connus = new Set(donnees.map((v) => v.id));
-        const nouvelles = recues.filter((v) => !connus.has(v.id) && v.statut === 'PENDING' && v.vendeurId !== moi).length;
+        const nouvelles = recues.filter((v) => estVisible(v) && !connus.has(v.id) && v.statut === 'PENDING' && v.vendeurId !== moi).length;
         setDonnees((liste) => {
           const parId = new Map((liste || []).map((v) => [v.id, v]));
           for (const v of recues) parId.set(v.id, v);
@@ -102,6 +111,7 @@ export default function Ventes({ biz }) {
     const d = new Date(v.date);
     if (Number.isNaN(d.getTime())) return true;
     if (periode === 'jour') return isoJour(d) === isoJour();
+    if (periode === 'date') return isoJour(d) === jour;
     const jours = periode === '7j' ? 7 : 30;
     return Date.now() - d.getTime() <= jours * 86400000;
   };
@@ -110,14 +120,28 @@ export default function Ventes({ biz }) {
     return !t || [v.id, v.client, v.telephone, v.vendeur].some((x) => String(x).toLowerCase().includes(t));
   };
 
-  const avantStatut = useMemo(() => (donnees || []).filter((v) => dansPeriode(v) && correspond(v)),
-    [donnees, periode, q]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mes = useMemo(() => (donnees || []).filter(estVisible), [donnees, toutVoir]); // eslint-disable-line react-hooks/exhaustive-deps
+  const avantStatut = useMemo(() => mes.filter((v) => dansPeriode(v) && correspond(v)),
+    [mes, periode, jour, q]); // eslint-disable-line react-hooks/exhaustive-deps
   const liste = useMemo(() => avantStatut.filter((v) => !statut || v.statut === statut), [avantStatut, statut]);
+
+  // Pagination : retour à la page 1 dès qu'un filtre change (sans effet ni rendu en plus)
+  const [parPage, setParPage] = useState(PAR_PAGE[0]);
+  const cleFiltres = `${periode}|${jour}|${statut}|${q}|${parPage}`;
+  const [pagination, setPagination] = useState({ cle: cleFiltres, page: 1 });
+  const nbPages = Math.max(1, Math.ceil(liste.length / parPage));
+  const page = Math.min(pagination.cle === cleFiltres ? pagination.page : 1, nbPages);
+  const pageListe = liste.slice((page - 1) * parPage, page * parPage);
+  const hautListe = useRef(null);
+  const allerPage = (n) => {
+    setPagination({ cle: cleFiltres, page: n });
+    hautListe.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
   const compte = (k) => avantStatut.filter((v) => !k || v.statut === k).length;
 
   /** Chiffres de la période (sans la recherche ni le filtre de statut). */
   const totaux = useMemo(() => {
-    const periodeV = (donnees || []).filter(dansPeriode);
+    const periodeV = mes.filter(dansPeriode);
     const actives = periodeV.filter((v) => v.statut !== 'CANCELLED');
     const somme = (l, f) => l.reduce((s, v) => s + f(v), 0);
     const enAttente = periodeV.filter((v) => v.statut === 'PENDING');
@@ -145,12 +169,12 @@ export default function Ventes({ biz }) {
       payees: actives.filter((v) => v.statut === 'COMPLETED').length,
       attente: enAttente.length,
       reste: somme(enAttente, (v) => v.credit),
-      resteToutesDates: somme((donnees || []).filter((v) => v.statut === 'PENDING'), (v) => v.credit),
+      resteToutesDates: somme(mes.filter((v) => v.statut === 'PENDING'), (v) => v.credit),
       annulees: annulees.length,
       montantAnnule: somme(annulees, (v) => v.total),
       vendeurs: [...parId.values()].sort((x, y) => y.vendu - x.vendu),
     };
-  }, [donnees, periode]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [mes, periode, jour]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const remplacer = (brut) => setDonnees((l) => l.map((v) => (v.id === brut.id ? vente(brut) : v)));
 
@@ -201,7 +225,7 @@ export default function Ventes({ biz }) {
         </Bouton>
       </EnTete>
 
-      <p className="mb-2 text-sm font-semibold text-muted">{PERIODES[periode]}{toutVoir ? '' : ' · mes ventes'}</p>
+      <p className="mb-2 text-sm font-semibold text-muted first-letter:uppercase">{periode === 'date' ? jourLong(jour) : PERIODES[periode]}{toutVoir ? '' : ' · mes ventes'}</p>
       <div className="mb-4 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
         <Indicateur libelle="Ventes" valeur={fcfa(totaux.vendu)}
           detail={`${totaux.nombre} vente${totaux.nombre > 1 ? 's' : ''}${totaux.nombre ? ` · panier moyen ${fcfa(totaux.panierMoyen)}` : ''}`} />
@@ -216,11 +240,23 @@ export default function Ventes({ biz }) {
       {toutVoir && totaux.vendeurs.length > 1 && <ParVendeur lignes={totaux.vendeurs} />}
 
       <Carte>
-        <div className="flex flex-wrap items-center gap-3 border-b border-line p-4">
+        <div ref={hautListe} className="flex scroll-mt-4 flex-wrap items-center gap-3 border-b border-line p-4">
           <Recherche valeur={q} onChange={setQ} placeholder="Client, téléphone, n° de vente…" className="min-w-56 flex-1" />
           <Liste value={periode} onChange={(e) => setPeriode(e.target.value)} className="w-auto">
             {Object.entries(PERIODES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </Liste>
+          {periode === 'date' && (
+            <div className="flex items-center gap-1">
+              <button type="button" onClick={() => setJour((j) => decaler(j, -1))} aria-label="Jour précédent"
+                className="inline-flex h-10 w-9 items-center justify-center rounded-lg text-muted hover:bg-canvas"><ChevronLeft size={18} /></button>
+              {/* Calendrier du navigateur (téléphone et ordinateur) */}
+              <input type="date" value={jour} max={isoJour()} onChange={(e) => e.target.value && setJour(e.target.value)}
+                aria-label="Date des ventes"
+                className="h-10 rounded-xl border border-line bg-white px-3 text-sm font-medium text-ink focus:border-brand focus:outline-none" />
+              <button type="button" onClick={() => setJour((j) => decaler(j, 1))} disabled={jour >= isoJour()} aria-label="Jour suivant"
+                className="inline-flex h-10 w-9 items-center justify-center rounded-lg text-muted hover:bg-canvas disabled:opacity-30"><ChevronRight size={18} /></button>
+            </div>
+          )}
           <div className="flex flex-wrap gap-1.5">
             {[['', 'Toutes'], ['PENDING', 'Non réglées'], ['COMPLETED', 'Payées'], ['CANCELLED', 'Annulées']].map(([k, l]) => {
               const n = compte(k);
@@ -245,7 +281,7 @@ export default function Ventes({ biz }) {
           <>
             {/* Téléphone et petite tablette : une carte par vente */}
             <ul className="divide-y divide-line md:hidden">
-              {liste.map((v) => (
+              {pageListe.map((v) => (
                 <li key={v.id} className={`border-l-4 px-4 py-3 ${TONS[v.statut] || 'border-l-line'}`}>
                   <button type="button" onClick={() => setDetail(v)} className="block w-full text-left">
                     <div className="flex items-start justify-between gap-3">
@@ -282,7 +318,7 @@ export default function Ventes({ biz }) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
-                  {liste.map((v) => (
+                  {pageListe.map((v) => (
                     <tr key={v.id} className="cursor-pointer hover:bg-canvas/60" onClick={() => setDetail(v)}>
                       <td className={`whitespace-nowrap border-l-4 px-4 py-3 ${TONS[v.statut] || 'border-l-line'}`}>
                         <p className="font-medium">{dateHeure(v.date)}</p>
@@ -310,6 +346,8 @@ export default function Ventes({ biz }) {
                 </tbody>
               </table>
             </div>
+            <Pagination page={page} nbPages={nbPages} total={liste.length} parPage={parPage}
+              onPage={allerPage} onParPage={setParPage} />
           </>
         )}
       </Carte>
@@ -346,6 +384,52 @@ function EtatMiseAJour({ majLe, enCours, horsLigne }) {
   if (enCours) return <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700"><RefreshCw size={13} className="animate-spin" /> Mise à jour…</span>;
   if (horsLigne) return <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700"><CloudOff size={14} /> Hors connexion{h ? ` · dernière mise à jour ${h}` : ''}</span>;
   return <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700"><CloudCheck size={14} /> À jour{h ? ` · ${h}` : ''}</span>;
+}
+
+/** Pages numérotées : 1 … 4 5 6 … 12 (au plus 7 boutons). */
+function numerosDePages(page, nb) {
+  if (nb <= 7) return Array.from({ length: nb }, (_, i) => i + 1);
+  const autour = [page - 1, page, page + 1].filter((n) => n > 1 && n < nb);
+  const r = [1];
+  if (autour[0] > 2) r.push('…');
+  r.push(...autour);
+  if (autour[autour.length - 1] < nb - 1) r.push('…');
+  r.push(nb);
+  return r;
+}
+
+function Pagination({ page, nbPages, total, parPage, onPage, onParPage }) {
+  const debut = (page - 1) * parPage + 1;
+  const fin = Math.min(page * parPage, total);
+  const bouton = 'inline-flex h-9 min-w-9 items-center justify-center rounded-lg px-2 text-sm font-semibold disabled:opacity-30';
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3">
+      <p className="num text-sm text-muted">{debut}–{fin} sur {total}</p>
+      {nbPages > 1 && (
+        <nav className="flex items-center gap-1" aria-label="Pages">
+          <button type="button" className={`${bouton} hover:bg-canvas`} disabled={page === 1} onClick={() => onPage(page - 1)} aria-label="Page précédente">
+            <ChevronLeft size={18} />
+          </button>
+          {numerosDePages(page, nbPages).map((n, i) => (n === '…'
+            ? <span key={`e${i}`} className="px-1 text-muted">…</span>
+            : (
+              <button key={n} type="button" onClick={() => onPage(n)} aria-current={n === page ? 'page' : undefined}
+                className={`${bouton} num ${n === page ? 'bg-ink text-white' : 'hover:bg-canvas'}`}>{n}</button>
+            )))}
+          <button type="button" className={`${bouton} hover:bg-canvas`} disabled={page === nbPages} onClick={() => onPage(page + 1)} aria-label="Page suivante">
+            <ChevronRight size={18} />
+          </button>
+        </nav>
+      )}
+      <label className="flex items-center gap-2 text-sm text-muted">
+        Par page
+        <select value={parPage} onChange={(e) => onParPage(Number(e.target.value))}
+          className="rounded-lg border border-line bg-white px-2 py-1.5 text-sm text-ink">
+          {PAR_PAGE.map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
+      </label>
+    </div>
+  );
 }
 
 /** Récapitulatif par vendeur sur la période, replié par défaut. */
