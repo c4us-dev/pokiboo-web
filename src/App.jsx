@@ -110,15 +110,15 @@ function useBusinessUtilisable(id, chemin, onRetire) {
 
 /**
  * Le super-admin peut changer les droits d'un profil à tout moment : on les relit à l'ouverture
- * de l'app, quand l'onglet redevient visible et toutes les 20 s (sans connexion, on garde les derniers connus).
+ * de l'app, quand l'onglet redevient visible et toutes les 2 min (sans connexion, on garde les derniers connus).
  */
 function useDroitsAJour(profil, onChange) {
   const [visible, setVisible] = useState(0);
   useEffect(() => {
     const surVisibilite = () => document.visibilityState === 'visible' && setVisible((n) => n + 1);
     document.addEventListener('visibilitychange', surVisibilite);
-    // Aussi toutes les 20 s tant que l'onglet est affiché : un droit retiré s'applique sans recharger
-    const minuteur = setInterval(surVisibilite, 20000);
+    // Aussi toutes les 2 min tant que l'onglet est affiché : un droit retiré s'applique sans recharger
+    const minuteur = setInterval(surVisibilite, 120000);
     return () => {
       document.removeEventListener('visibilitychange', surVisibilite);
       clearInterval(minuteur);
