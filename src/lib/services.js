@@ -17,12 +17,14 @@ export const profils = {
 // ------------------------------------------------------------------ comptes
 export const comptes = {
   connexion: (identifier, password) => api('/user/login', { method: 'POST', body: { identifier, password } }),
+  /** Jeton neuf (renouvelé à l'ouverture du site). */
+  renouvelerJeton: () => api('/user/jeton', { method: 'POST' }),
   inscrire: (utilisateur, { codeStructure } = {}) =>
     api(`/user${codeStructure ? `?codeStructure=${enc(codeStructure)}` : ''}`, { method: 'POST', body: utilisateur }),
   emailLibre: async (email) => (await api(`/user/check-email?email=${enc(email)}`))?.available !== false,
   telephoneLibre: async (phone) => (await api(`/user/check-phone?phone=${enc(phone)}`))?.available !== false,
-  premierPin: (id, oldPassword, newPassword) =>
-    api(`/user/change-password/${id}`, { method: 'PATCH', body: { oldPassword, newPassword } }),
+  premierPin: (id, oldPassword, newPassword, token) =>
+    api(`/user/change-password/${id}`, { method: 'PATCH', body: { oldPassword, newPassword }, token }),
   changerPin: (id, oldPassword, newPassword) =>
     api(`/user/reset-password/${id}`, { method: 'PATCH', body: { oldPassword, newPassword } }),
   pinOublie: (identifier) => api('/user/forgot-password', { method: 'POST', body: { identifier } }),

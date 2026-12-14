@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { MESSAGE_SESSION } from '../lib/api';
 import { comptes } from '../lib/services';
 import { session } from '../lib/session';
 import { aller } from '../lib/router';
@@ -11,7 +12,9 @@ export default function Connexion({ onConnecte }) {
   const [identifiant, setIdentifiant] = useState('');
   const [pin, setPin] = useState('');
   const [chargement, setChargement] = useState(false);
-  const [erreur, setErreur] = useState('');
+  // Message laissé par une session refusée (jeton expiré, PIN changé ailleurs…)
+  const [erreur, setErreur] = useState(() => sessionStorage.getItem(MESSAGE_SESSION) || '');
+
   const [premier, setPremier] = useState(null); // utilisateur qui doit choisir son PIN
   const [oubli, setOubli] = useState(false);
 
@@ -19,6 +22,8 @@ export default function Connexion({ onConnecte }) {
     session.set({
       id: String(u.id), nom: u.userName || '', telephone: u.userPhone || '', email: u.userEmail || '', profil: u.userProfile || '',
       photo: u.userPhoto || '',
+      // Jeton de connexion : envoyé avec chaque requête (absent avec un serveur plus ancien)
+      ...(u.token ? { token: u.token, jetonLe: Date.now() } : {}),
       // Fonctionnalités de son profil (absentes si le serveur est plus ancien : déduites du profil)
       ...(Array.isArray(u.fonctionnalites) ? { droits: u.fonctionnalites } : {}),
     });
@@ -31,12 +36,14 @@ export default function Connexion({ onConnecte }) {
     if (!identifiant.trim() || pin.length !== 4) return setErreur('Saisissez votre identifiant et votre code PIN à 4 chiffres.');
     setChargement(true);
     setErreur('');
+    sessionStorage.removeItem(MESSAGE_SESSION); // message de session expirée : lu, on passe à la suite
     try {
       const u = await comptes.connexion(identifiant.trim(), pin);
       if (u?.isFirstLogin === true) setPremier({ ...u, pinTemporaire: pin });
       else ouvrirSession(u);
     } catch (err) {
-      setErreur(err.status === 401 ? 'Identifiant ou code PIN incorrect.' : err.message);
+      // 429 : trop d'essais ; 401 : le serveur peut indiquer les essais restants
+      setErreur(err.status === 401 && !/Encore/.test(err.message) ? 'Identifiant ou code PIN incorrect.' : err.message);
     } finally {
       setChargement(false);
     }
@@ -83,8 +90,9 @@ function PremierPin({ utilisateur, onFermer, onTermine }) {
     setChargement(true);
     setErreur('');
     try {
-      await comptes.premierPin(utilisateur.id, utilisateur.pinTemporaire, pin);
-      onTermine(utilisateur);
+      // Jeton de la connexion avec le PIN temporaire ; le serveur en renvoie un neuf
+      const r = await comptes.premierPin(utilisateur.id, utilisateur.pinTemporaire, pin, utilisateur.token);
+      onTermine(r?.token ? { ...utilisateur, token: r.token } : utilisateur);
     } catch (err) {
       setErreur(err.message);
     } finally {
