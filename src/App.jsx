@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { aller, useChemin } from './lib/router';
 import { session, peut, pageDAccueil } from './lib/session';
-import { profils } from './lib/services';
+import { comptes, profils } from './lib/services';
 import Coque from './ui/Coque';
 import Connexion from './pages/Connexion';
 import MesBusiness from './pages/MesBusiness';
@@ -47,6 +47,7 @@ export default function App() {
   const biz = s ? session.business() : null;
   useBusinessUtilisable(chemin.startsWith('/admin') ? null : biz?.id, chemin, () => rafraichir((n) => n + 1));
   useDroitsAJour(s && !chemin.startsWith('/admin') ? s.profil : null, () => rafraichir((n) => n + 1));
+  useJetonRenouvele(s?.token);
 
   if (chemin === '/admin' || chemin.startsWith('/admin/')) return <Suspense fallback={<ChargementPage />}><Admin chemin={chemin} /></Suspense>;
   if (chemin === '/inscription') return <Suspense fallback={<ChargementPage />}><Inscription /></Suspense>;
@@ -112,6 +113,17 @@ function useBusinessUtilisable(id, chemin, onRetire) {
  * Le super-admin peut changer les droits d'un profil à tout moment : on les relit à l'ouverture
  * de l'app, quand l'onglet redevient visible et toutes les 2 min (sans connexion, on garde les derniers connus).
  */
+/** Jeton de connexion renouvelé une fois par jour à l'ouverture : la session ne s'arrête pas tant qu'on revient. */
+function useJetonRenouvele(jeton) {
+  useEffect(() => {
+    const s = session.get();
+    if (!jeton || !s || Date.now() - (s.jetonLe || 0) < 86400000) return;
+    comptes.renouvelerJeton()
+      .then((r) => r?.token && session.set({ ...session.get(), token: r.token, jetonLe: Date.now() }))
+      .catch(() => {});
+  }, [jeton]);
+}
+
 function useDroitsAJour(profil, onChange) {
   const [visible, setVisible] = useState(0);
   useEffect(() => {

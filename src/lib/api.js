@@ -1,5 +1,6 @@
 /** Client HTTP de l'API Pokiboo (mêmes routes que l'application mobile). */
 import { connexion } from './connexion';
+import { session } from './session';
 
 export const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8080').replace(/\/$/, '');
 
@@ -51,9 +52,15 @@ export async function api(path, { method = 'GET', body, timeout, token } = {}) {
   }
 }
 
+/** Le serveur refuse la session (jeton expiré, PIN changé ailleurs, compte désactivé) : retour à la connexion. */
+const SESSION_REFUSEE = ['SESSION_EXPIREE', 'CONNEXION_REQUISE'];
+export const MESSAGE_SESSION = 'pokiboo_message_connexion';
+
 async function appel(path, { method, body, timeout, token }) {
   const headers = { Accept: 'application/json' };
-  if (token) headers.Authorization = `Bearer ${token}`;
+  // Jeton explicite (espace admin) ou jeton de connexion Pokiboo de la session
+  const jeton = token || session.get()?.token;
+  if (jeton) headers.Authorization = `Bearer ${jeton}`;
   const isForm = body instanceof FormData;
   if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
 
@@ -85,6 +92,12 @@ async function appel(path, { method, body, timeout, token }) {
     data = text ? JSON.parse(text) : null;
   } catch {
     /* réponse texte */
+  }
+  if (res.status === 401 && !token && SESSION_REFUSEE.includes(data?.code) && session.get()) {
+    session.clear();
+    sessionStorage.setItem(MESSAGE_SESSION, data.message || 'Votre session a expiré : reconnectez-vous.');
+    window.location.hash = '/connexion';
+    window.location.reload();
   }
   if (!res.ok) throw new ApiError(messageErreur(data, res.status), res.status);
   return data;

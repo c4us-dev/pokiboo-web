@@ -148,11 +148,13 @@ function ChangerPin() {
     setChargement(true);
     setErreur('');
     try {
-      await comptes.changerPin(session.get().id, f.ancien, f.nouveau);
+      const r = await comptes.changerPin(session.get().id, f.ancien, f.nouveau);
+      // Nouveau PIN : les autres appareils sont déconnectés, celui-ci reçoit un jeton neuf
+      if (r?.token) session.maj({ token: r.token, jetonLe: Date.now() });
       setF({ ancien: '', nouveau: '', confirmation: '' });
       notifier('Code PIN modifié.');
     } catch (err) {
-      setErreur(err.status === 401 || err.status === 403 ? 'Code PIN actuel incorrect.' : err.message);
+      setErreur(err.status === 401 ? 'Code PIN actuel incorrect.' : err.message);
     } finally {
       setChargement(false);
     }
