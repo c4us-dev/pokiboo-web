@@ -1,3 +1,5 @@
+import { blocage } from './offre';
+
 /** Session locale de l'utilisateur connecté (équivalent des SharedPreferences de l'app mobile). */
 const CLE = 'pokiboo_session';
 const CLE_BUSINESS = 'pokiboo_business';
@@ -45,11 +47,12 @@ export const peut = (code, s = session.get()) =>
 /** Peut remplir un panier : Encaisser (payé) ou Vente à crédit (commande non réglée). */
 export const VENDRE = ['CAISSE', 'VENTE_CREDIT'];
 
-/** Première page qu'ouvre le profil après le choix du business (Réglages reste toujours accessible). */
+/** Première page qu'ouvre le profil après le choix du business, parmi celles que l'offre permet (Réglages reste toujours accessible). */
 export function pageDAccueil(s = session.get()) {
   const ordre = [['/caisse', VENDRE], ['/ventes', 'VENTES_HISTORIQUE'], ['/catalogue', 'CATALOGUE'], ['/stock', 'STOCK_VOIR'],
     ['/tableau', 'TABLEAU_BORD'], ['/depenses', 'DEPENSES'], ['/equipe', 'EQUIPE']];
-  return ordre.find(([, d]) => peut(d, s))?.[0] || '/reglages';
+  const biz = session.business();
+  return ordre.find(([c, d]) => peut(d, s) && !blocage(biz, c))?.[0] || '/reglages';
 }
 
 /**

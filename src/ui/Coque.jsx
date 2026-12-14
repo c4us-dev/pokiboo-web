@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import {
-  Banknote, BarChart3, Boxes, ChevronsUpDown, Gift, LogOut, Menu, Receipt, Settings, ShoppingCart, Tags, UserCircle, Users, Wallet, Wifi, WifiOff, X,
+  AlertTriangle, Banknote, BarChart3, Boxes, ChevronsUpDown, Gift, Lock, LogOut, Menu, Receipt, Settings, ShoppingCart, Tags, UserCircle, Users, Wallet, Wifi, WifiOff, X,
 } from 'lucide-react';
 import { aller } from '../lib/router';
 import { session, peut } from '../lib/session';
 import { useHorsLigne } from '../lib/connexion';
 import { Vignette, Avatar } from './kit';
+import { blocage, enGrace, expire } from '../lib/offre';
+import { jour } from '../lib/format';
 
 const MENU = [
   { chemin: '/caisse', libelle: 'Caisse', icone: ShoppingCart, droit: ['CAISSE', 'VENTE_CREDIT'] },
@@ -58,13 +60,15 @@ export default function Coque({ chemin, biz, children }) {
       <ul className="flex-1 space-y-0.5 px-3">
         {MENU.filter((m) => !m.droit || peut(m.droit, s)).map(({ chemin: c, libelle, icone: Icone }) => {
           const actif = chemin === c;
+          const verrou = blocage(biz, c);
           return (
             <li key={c}>
               <a href={`#${c}`} onClick={() => setOuvert(false)} aria-current={actif ? 'page' : undefined}
                 className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
                   actif ? 'bg-brand-soft text-brand-dark font-semibold' : 'text-muted hover:bg-canvas hover:text-ink'
                 }`}>
-                <Icone size={18} /> {libelle}
+                <Icone size={18} /> <span className="flex-1">{libelle}</span>
+                {verrou && <Lock size={14} className="text-muted" aria-label={verrou === 'expire' ? 'Abonnement expiré' : 'Hors offre'} />}
               </a>
             </li>
           );
@@ -116,6 +120,7 @@ export default function Coque({ chemin, biz, children }) {
       </header>
 
       <BandeauConnexion />
+      <BandeauAbonnement biz={biz} />
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">{children}</main>
     </div>
   );
@@ -157,4 +162,25 @@ export function BandeauConnexion() {
       {horsLigne ? 'Pas de connexion internet : les données affichées peuvent ne pas être à jour.' : 'De retour en ligne.'}
     </div>
   );
+}
+
+/** Abonnement expiré (seuls catalogue et stock restent ouverts) ou dans son délai de grâce. */
+function BandeauAbonnement({ biz }) {
+  if (expire(biz)) {
+    return (
+      <div role="alert" className="flex items-start gap-2 border-b border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-800 sm:px-6 lg:px-8">
+        <AlertTriangle size={18} className="mt-0.5 shrink-0" />
+        <span>L'abonnement de <b>{biz.nom}</b> a expiré. Seuls le catalogue et le stock restent accessibles : pas de vente ni de consultation des ventes. Contactez Pokiboo pour le renouveler.</span>
+      </div>
+    );
+  }
+  if (enGrace(biz)) {
+    return (
+      <div role="status" className="flex items-start gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900 sm:px-6 lg:px-8">
+        <AlertTriangle size={18} className="mt-0.5 shrink-0" />
+        <span>L'abonnement de <b>{biz.nom}</b> est terminé : accès maintenu jusqu'au {jour(biz.finAcces)}. Contactez Pokiboo pour le renouveler.</span>
+      </div>
+    );
+  }
+  return null;
 }
