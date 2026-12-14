@@ -115,12 +115,40 @@ export default function Ventes({ biz }) {
   const liste = useMemo(() => avantStatut.filter((v) => !statut || v.statut === statut), [avantStatut, statut]);
   const compte = (k) => avantStatut.filter((v) => !k || v.statut === k).length;
 
+  /** Chiffres de la période (sans la recherche ni le filtre de statut). */
   const totaux = useMemo(() => {
-    const actives = (donnees || []).filter((v) => dansPeriode(v) && v.statut !== 'CANCELLED');
+    const periodeV = (donnees || []).filter(dansPeriode);
+    const actives = periodeV.filter((v) => v.statut !== 'CANCELLED');
+    const somme = (l, f) => l.reduce((s, v) => s + f(v), 0);
+    const enAttente = periodeV.filter((v) => v.statut === 'PENDING');
+    const annulees = periodeV.filter((v) => v.statut === 'CANCELLED');
+    const vendu = somme(actives, (v) => v.total);
+    // Par vendeur : nombre de ventes, montant, encaissé, reste et annulations
+    const parId = new Map();
+    for (const v of periodeV) {
+      const cle = v.vendeurId || v.vendeur || '?';
+      const l = parId.get(cle) || { nom: v.vendeur || 'Sans nom', ventes: 0, vendu: 0, encaisse: 0, reste: 0, attente: 0, annulees: 0 };
+      if (v.statut === 'CANCELLED') l.annulees += 1;
+      else {
+        l.ventes += 1;
+        l.vendu += v.total;
+        l.encaisse += v.paye;
+        if (v.statut === 'PENDING') { l.reste += v.credit; l.attente += 1; }
+      }
+      parId.set(cle, l);
+    }
     return {
-      encaisse: actives.reduce((s, v) => s + v.paye, 0),
-      credit: (donnees || []).filter((v) => v.statut === 'PENDING').reduce((s, v) => s + v.credit, 0),
       nombre: actives.length,
+      vendu,
+      panierMoyen: actives.length ? vendu / actives.length : 0,
+      encaisse: somme(actives, (v) => v.paye),
+      payees: actives.filter((v) => v.statut === 'COMPLETED').length,
+      attente: enAttente.length,
+      reste: somme(enAttente, (v) => v.credit),
+      resteToutesDates: somme((donnees || []).filter((v) => v.statut === 'PENDING'), (v) => v.credit),
+      annulees: annulees.length,
+      montantAnnule: somme(annulees, (v) => v.total),
+      vendeurs: [...parId.values()].sort((x, y) => y.vendu - x.vendu),
     };
   }, [donnees, periode]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -173,11 +201,19 @@ export default function Ventes({ biz }) {
         </Bouton>
       </EnTete>
 
-      <div className="mb-6 grid grid-cols-3 gap-2 sm:gap-3">
-        <Indicateur libelle={`Encaissé · ${PERIODES[periode].toLowerCase()}`} valeur={fcfa(totaux.encaisse)} />
-        <Indicateur libelle="Ventes" valeur={totaux.nombre} />
-        <Indicateur libelle="Crédits à recouvrer" valeur={fcfa(totaux.credit)} ton={totaux.credit > 0 ? 'attention' : ''} />
+      <p className="mb-2 text-sm font-semibold text-muted">{PERIODES[periode]}{toutVoir ? '' : ' · mes ventes'}</p>
+      <div className="mb-4 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+        <Indicateur libelle="Ventes" valeur={fcfa(totaux.vendu)}
+          detail={`${totaux.nombre} vente${totaux.nombre > 1 ? 's' : ''}${totaux.nombre ? ` · panier moyen ${fcfa(totaux.panierMoyen)}` : ''}`} />
+        <Indicateur libelle="Encaissé" valeur={fcfa(totaux.encaisse)} ton="ok"
+          detail={`${totaux.payees} payée${totaux.payees > 1 ? 's' : ''}`} />
+        <Indicateur libelle="Commandes à encaisser" valeur={totaux.attente} ton={totaux.attente > 0 ? 'attention' : ''}
+          detail={`${fcfa(totaux.reste)} à encaisser${totaux.resteToutesDates > totaux.reste ? ` · ${fcfa(totaux.resteToutesDates)} toutes dates` : ''}`} />
+        <Indicateur libelle="Annulées" valeur={totaux.annulees} ton={totaux.annulees > 0 ? 'danger' : ''}
+          detail={totaux.annulees ? fcfa(totaux.montantAnnule) : 'Aucune'} />
       </div>
+
+      {toutVoir && totaux.vendeurs.length > 1 && <ParVendeur lignes={totaux.vendeurs} />}
 
       <Carte>
         <div className="flex flex-wrap items-center gap-3 border-b border-line p-4">
@@ -310,6 +346,43 @@ function EtatMiseAJour({ majLe, enCours, horsLigne }) {
   if (enCours) return <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700"><RefreshCw size={13} className="animate-spin" /> Mise à jour…</span>;
   if (horsLigne) return <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700"><CloudOff size={14} /> Hors connexion{h ? ` · dernière mise à jour ${h}` : ''}</span>;
   return <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700"><CloudCheck size={14} /> À jour{h ? ` · ${h}` : ''}</span>;
+}
+
+/** Récapitulatif par vendeur sur la période, replié par défaut. */
+function ParVendeur({ lignes }) {
+  return (
+    <Carte className="mb-6">
+      <details>
+        <summary className="cursor-pointer select-none p-4 text-sm font-semibold">Détail par vendeur ({lignes.length})</summary>
+        <div className="overflow-x-auto border-t border-line">
+          <table className="w-full text-sm">
+            <thead className="text-left text-xs text-muted">
+              <tr>
+                <th className="px-4 py-2 font-medium">Vendeur</th>
+                <th className="px-4 py-2 text-right font-medium">Ventes</th>
+                <th className="px-4 py-2 text-right font-medium">Montant</th>
+                <th className="px-4 py-2 text-right font-medium">Encaissé</th>
+                <th className="px-4 py-2 text-right font-medium">À encaisser</th>
+                <th className="px-4 py-2 text-right font-medium">Annulées</th>
+              </tr>
+            </thead>
+            <tbody>
+              {lignes.map((l) => (
+                <tr key={l.nom} className="border-t border-line">
+                  <td className="whitespace-nowrap px-4 py-2 font-medium">{l.nom}</td>
+                  <td className="num px-4 py-2 text-right">{l.ventes}</td>
+                  <td className="num whitespace-nowrap px-4 py-2 text-right">{fcfa(l.vendu)}</td>
+                  <td className="num whitespace-nowrap px-4 py-2 text-right text-emerald-700">{fcfa(l.encaisse)}</td>
+                  <td className="num whitespace-nowrap px-4 py-2 text-right">{l.attente ? <span className="text-amber-700">{fcfa(l.reste)} ({l.attente})</span> : '—'}</td>
+                  <td className="num px-4 py-2 text-right">{l.annulees || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </Carte>
+  );
 }
 
 export function Indicateur({ libelle, valeur, ton, detail }) {
