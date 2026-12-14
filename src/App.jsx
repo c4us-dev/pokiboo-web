@@ -24,6 +24,8 @@ const Admin = lazy(() => import('./pages/admin/Admin'));
 import { business } from './lib/services';
 import { structure } from './lib/modeles';
 import { useToast } from './ui/toast';
+import { blocage, EVENEMENT_OFFRE } from './lib/offre';
+import PageVerrouillee from './ui/PageVerrouillee';
 
 /** Pages d'un business et fonctionnalité (droit du profil) qui les ouvre ; Réglages reste ouvert (code PIN). */
 const PAGES = {
@@ -70,10 +72,11 @@ export default function App() {
     return null;
   }
   const Page = page.composant;
+  const bloquee = blocage(biz, chemin);
   return (
     <Coque chemin={chemin} biz={biz}>
       <Suspense fallback={<ChargementPage />}>
-        <Page biz={biz} key={biz.id} />
+        {bloquee ? <PageVerrouillee raison={bloquee} chemin={chemin} biz={biz} /> : <Page biz={biz} key={biz.id} />}
       </Suspense>
     </Coque>
   );
@@ -81,15 +84,21 @@ export default function App() {
 
 /**
  * Vérifie que le business choisi est toujours utilisable, à chaque changement de page et quand
- * l'onglet redevient visible : s'il a été suspendu par Pokiboo ou désactivé, retour à la liste.
+ * l'onglet redevient visible : s'il a été suspendu par Pokiboo ou désactivé, retour à la liste ;
+ * si son offre ou son abonnement ont changé, l'affichage suit.
  */
 function useBusinessUtilisable(id, chemin, onRetire) {
   const notifier = useToast();
   const [visible, setVisible] = useState(0);
   useEffect(() => {
     const surVisibilite = () => document.visibilityState === 'visible' && setVisible((n) => n + 1);
+    const surRefus = () => setVisible((n) => n + 1);
     document.addEventListener('visibilitychange', surVisibilite);
-    return () => document.removeEventListener('visibilitychange', surVisibilite);
+    window.addEventListener(EVENEMENT_OFFRE, surRefus);
+    return () => {
+      document.removeEventListener('visibilitychange', surVisibilite);
+      window.removeEventListener(EVENEMENT_OFFRE, surRefus);
+    };
   }, []);
   useEffect(() => {
     if (!id) return undefined;
@@ -100,6 +109,16 @@ function useBusinessUtilisable(id, chemin, onRetire) {
       if (b.suspendu || !b.actif) {
         session.oublierBusiness();
         notifier(b.suspendu ? `${b.nom} a été suspendu par Pokiboo. Contactez le support.` : `${b.nom} est désactivé.`, 'erreur');
+        onRetire();
+        return;
+      }
+      // Offre ou abonnement changés par Pokiboo : on garde le business choisi à jour
+      const ancien = session.business();
+      if (!ancien || ancien.id !== id) return;
+      const maj = { ...ancien, plan: b.plan, limites: b.limites, offre: b.offre, finAbonnement: b.finAbonnement, finAcces: b.finAcces };
+      const cle = (x) => JSON.stringify([x.plan, x.limites, x.offre, x.finAbonnement, x.finAcces]);
+      if (cle(maj) !== cle(ancien)) {
+        session.choisirBusiness(maj);
         onRetire();
       }
     }).catch(() => { /* hors ligne : on laisse travailler */ });

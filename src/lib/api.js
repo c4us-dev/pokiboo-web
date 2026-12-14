@@ -1,6 +1,7 @@
 /** Client HTTP de l'API Pokiboo (mêmes routes que l'application mobile). */
 import { connexion } from './connexion';
 import { session } from './session';
+import { CODES_OFFRE, EVENEMENT_OFFRE } from './offre';
 
 export const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8080').replace(/\/$/, '');
 
@@ -99,6 +100,8 @@ async function appel(path, { method, body, timeout, token }) {
     window.location.hash = '/connexion';
     window.location.reload();
   }
+  // Abonnement expiré ou option hors offre : l'affichage relit le business pour se mettre à jour
+  if (res.status === 403 && CODES_OFFRE.includes(data?.code)) window.dispatchEvent(new Event(EVENEMENT_OFFRE));
   if (!res.ok) throw new ApiError(messageErreur(data, res.status), res.status);
   return data;
 }

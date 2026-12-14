@@ -1,5 +1,6 @@
 /** Lecture tolérante des objets renvoyés par l'API (les noms de champs varient selon les routes). */
 import { API_URL } from './api';
+import { finAcces, optionsOffre } from './offre';
 
 const url = (chemin, dossier) => {
   if (!chemin) return '';
@@ -57,6 +58,8 @@ export const structure = (s = {}) => ({
   suspendu: s.suspendu === true,
   motifSuspension: s.motifSuspension || '',
   finAbonnement: s.endSub || null,
+  finAcces: finAcces(s),
+  offre: optionsOffre(s),
   brut: s,
 });
 
