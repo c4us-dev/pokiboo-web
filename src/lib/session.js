@@ -61,8 +61,9 @@ export const estProprietaire = (profil) => /super/i.test(profil || '') || String
 /** Session ouverte avant la gestion des profils : mêmes accès qu'avant, le temps du rafraîchissement. */
 function droitsHistoriques(profil) {
   const p = String(profil || '').toLowerCase();
-  const vente = ['CAISSE', 'VENTE_CREDIT', 'VENTES_HISTORIQUE', 'STOCK_VOIR'];
-  const gestion = [...vente, 'STOCK', 'CATALOGUE', 'DEPENSES', 'TABLEAU_BORD'];
+  // Vente : seulement ses propres ventes (pas d'historique de l'équipe)
+  const vente = ['CAISSE', 'VENTE_CREDIT', 'STOCK_VOIR'];
+  const gestion = [...vente, 'VENTES_HISTORIQUE', 'STOCK', 'CATALOGUE', 'DEPENSES', 'TABLEAU_BORD'];
   const admin = [...gestion, 'VENTE_ANNULER', 'EQUIPE', 'REGLAGES', 'PAIE'];
   if (estProprietaire(profil)) return [...admin, 'BUSINESS'];
   if (p.includes('admin') || p.includes('gérant') || p.includes('gerant')) return admin;
