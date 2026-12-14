@@ -19,8 +19,8 @@ export default function Reglages({ biz }) {
           {peut('REGLAGES') ? <InfosBusiness biz={biz} /> : (
             <Carte className="p-5 text-sm text-muted">Seuls les administrateurs peuvent modifier les informations du business.</Carte>
           )}
-          <ModesPaiement biz={biz} modifiable={peut('REGLAGES')} />
-          <InfosClients biz={biz} modifiable={peut('REGLAGES')} />
+          <ModesPaiement biz={biz} modifiable={peut('MODES_PAIEMENT')} />
+          <InfosClients biz={biz} modifiable={peut('INFOS_CLIENTS')} />
         </div>
         <div className="space-y-6">
           <Abonnement biz={biz} />

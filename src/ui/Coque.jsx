@@ -18,7 +18,7 @@ const MENU = [
   { chemin: '/depenses', libelle: 'Dépenses', icone: Wallet, droit: 'DEPENSES' },
   { chemin: '/paie', libelle: 'Paie', icone: Banknote, droit: 'PAIE' },
   { chemin: '/equipe', libelle: 'Équipe', icone: Users, droit: 'EQUIPE' },
-  { chemin: '/fidelite', libelle: 'Fidélité', icone: Gift, droit: 'REGLAGES' },
+  { chemin: '/fidelite', libelle: 'Fidélité', icone: Gift, droit: 'FIDELITE' },
   { chemin: '/reglages', libelle: 'Réglages', icone: Settings },
   { chemin: '/profil', libelle: 'Mon profil', icone: UserCircle },
 ];

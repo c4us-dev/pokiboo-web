@@ -36,7 +36,7 @@ const PAGES = {
   '/tableau': { composant: TableauDeBord, droit: 'TABLEAU_BORD' },
   '/depenses': { composant: Depenses, droit: 'DEPENSES' },
   '/equipe': { composant: Equipe, droit: 'EQUIPE' },
-  '/fidelite': { composant: Fidelite, droit: 'REGLAGES' },
+  '/fidelite': { composant: Fidelite, droit: 'FIDELITE' },
   '/paie': { composant: Paie, droit: 'PAIE' },
   '/reglages': { composant: Reglages },
   '/profil': { composant: MonProfil },

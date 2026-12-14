@@ -67,7 +67,7 @@ function droitsHistoriques(profil) {
   // Vente : seulement ses propres ventes (pas d'historique de l'équipe)
   const vente = ['CAISSE', 'VENTE_CREDIT', 'STOCK_VOIR'];
   const gestion = [...vente, 'VENTES_HISTORIQUE', 'STOCK', 'CATALOGUE', 'DEPENSES', 'TABLEAU_BORD'];
-  const admin = [...gestion, 'VENTE_ANNULER', 'EQUIPE', 'REGLAGES', 'PAIE'];
+  const admin = [...gestion, 'VENTE_ANNULER', 'EQUIPE', 'REGLAGES', 'MODES_PAIEMENT', 'INFOS_CLIENTS', 'FIDELITE', 'PAIE'];
   if (estProprietaire(profil)) return [...admin, 'BUSINESS'];
   if (p.includes('admin') || p.includes('gérant') || p.includes('gerant')) return admin;
   if (p.includes('gestion')) return gestion;
