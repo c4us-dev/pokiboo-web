@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Crown, Pencil, Plus, ShieldCheck, Trash2, Users } from 'lucide-react';
 import { admin } from '../../lib/admin';
 import { useToast } from '../../ui/toast';
-import { Bouton, Carte, Champ, Chargement, Erreur, Fenetre, Pastille, Saisie, Vide, useConfirmation, useDonnees } from '../../ui/kit';
+import { Bouton, Carte, Champ, Chargement, Erreur, Fenetre, Liste, Pastille, Saisie, Vide, useConfirmation, useDonnees } from '../../ui/kit';
 import { EnTete } from '../../ui/Coque';
 
 const parOrdre = (a, b) => a.ordre - b.ordre || a.nom.localeCompare(b.nom, 'fr');
@@ -18,14 +18,15 @@ export default function Profils() {
   const [confirmer, fenetreConfirmation] = useConfirmation();
   const { donnees, chargement, erreur, recharger, setDonnees } = useDonnees(
     async () => {
-      const [profils, fonctions] = await Promise.all([admin.profils.lister(), admin.fonctionnalites()]);
-      return { profils, fonctions };
+      const [profils, fonctions, plans] = await Promise.all([admin.profils.lister(), admin.fonctionnalites(), admin.plans.lister()]);
+      return { profils, fonctions, plans };
     }, []);
   const [edition, setEdition] = useState(null); // {} : nouveau profil
   const [enCours, setEnCours] = useState(null);
 
   const profils = [...(donnees?.profils || [])].sort(parOrdre);
   const fonctions = donnees?.fonctions || [];
+  const plans = donnees?.plans || [];
   const libelle = Object.fromEntries(fonctions.map((f) => [f.code, f.libelle]));
   const remplacer = (p) => setDonnees((d) => ({ ...d, profils: d.profils.map((x) => (x.id === p.id ? p : x)) }));
 
@@ -91,6 +92,7 @@ export default function Profils() {
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 {p.systeme && <Pastille ton="attention">Propriétaire · protégé</Pastille>}
                 {!p.systeme && <Pastille ton={p.actif ? 'ok' : 'neutre'}>{p.actif ? 'Proposé' : 'Désactivé'}</Pastille>}
+                {!p.systeme && <Pastille ton={p.offre ? 'marque' : 'neutre'}>{p.offre ? `Offre ${p.offre}` : 'Sans offre'}</Pastille>}
                 <Pastille><Users size={12} className="mr-1 inline" />{p.utilisateurs} utilisateur{p.utilisateurs > 1 ? 's' : ''}</Pastille>
                 <Pastille ton="marque">{p.fonctionnalites.length} / {fonctions.length} fonctionnalités</Pastille>
               </div>
@@ -113,7 +115,7 @@ export default function Profils() {
         </div>
       )}
 
-      <FormProfil element={edition} fonctions={fonctions} onFermer={() => setEdition(null)}
+      <FormProfil element={edition} fonctions={fonctions} plans={plans} onFermer={() => setEdition(null)}
         onEnregistre={(p, nouveau) => {
           setDonnees((d) => ({ ...d, profils: nouveau ? [...d.profils, p] : d.profils.map((x) => (x.id === p.id ? p : x)) }));
           setEdition(null);
@@ -124,24 +126,35 @@ export default function Profils() {
   );
 }
 
-function FormProfil({ element, fonctions, onFermer, onEnregistre }) {
+function FormProfil({ element, fonctions, plans, onFermer, onEnregistre }) {
   const nouveau = !element?.id;
   const systeme = !!element?.systeme;
-  const [f, setF] = useState({ nom: '', description: '', droits: [] });
+  const [f, setF] = useState({ nom: '', description: '', droits: [], offre: '' });
   const [ouvertPour, setOuvertPour] = useState(null);
   const [chargement, setChargement] = useState(false);
   const [erreur, setErreur] = useState('');
 
   if (element && ouvertPour !== element) {
     setOuvertPour(element);
-    setF({ nom: element.nom || '', description: element.description || '', droits: element.fonctionnalites || [] });
+    setF({ nom: element.nom || '', description: element.description || '', droits: element.fonctionnalites || [], offre: element.offre || '' });
     setErreur('');
   }
+
+  // Offre du profil : ce qu'elle n'inclut pas ne peut pas être coché
+  const plan = plans.find((p) => p.nom === f.offre);
+  const exclues = plan?.fonctionnalitesExclues || [];
+  const horsOffre = (code) => !systeme && exclues.includes(code);
+  const offresProposees = plans.filter((p) => p.actif || p.nom === element?.offre);
+  const choisirOffre = (nom) => setF((x) => {
+    const sans = plans.find((p) => p.nom === nom)?.fonctionnalitesExclues || [];
+    return { ...x, offre: nom, droits: x.droits.filter((c) => !sans.includes(c)) };
+  });
+  const retirees = f.droits.filter(horsOffre);
 
   const coche = (code) => setF((x) => ({ ...x, droits: x.droits.includes(code) ? x.droits.filter((c) => c !== code) : [...x.droits, code] }));
   const groupes = parGroupe(fonctions);
   const toutGroupe = (liste, oui) => setF((x) => {
-    const codes = liste.map((l) => l.code);
+    const codes = liste.map((l) => l.code).filter((c) => !horsOffre(c));
     return { ...x, droits: oui ? [...new Set([...x.droits, ...codes])] : x.droits.filter((c) => !codes.includes(c)) };
   });
 
@@ -151,7 +164,7 @@ function FormProfil({ element, fonctions, onFermer, onEnregistre }) {
     setChargement(true);
     setErreur('');
     try {
-      const corps = { nom: f.nom.trim(), description: f.description.trim(), fonctionnalites: f.droits };
+      const corps = { nom: f.nom.trim(), description: f.description.trim(), fonctionnalites: f.droits.filter((c) => !horsOffre(c)), offre: f.offre || null };
       const p = nouveau
         ? await admin.profils.creer({ ...corps, actif: true })
         : await admin.profils.modifier(element.id, { ...corps, actif: element.actif, ordre: element.ordre });
@@ -188,9 +201,21 @@ function FormProfil({ element, fonctions, onFermer, onEnregistre }) {
           </Champ>
         </div>
 
+        {!systeme && (
+          <Champ label="Offre" aide={plan
+            ? `Seules les fonctionnalités incluses dans l'offre ${plan.nom} peuvent être cochées. Le profil n'est proposé qu'aux business dont l'offre les inclut.`
+            : "Sans offre, toutes les fonctionnalités peuvent être cochées ; le profil n'est proposé qu'aux business dont l'offre les inclut toutes."}>
+            <Liste value={f.offre} onChange={(e) => choisirOffre(e.target.value)}>
+              <option value="">Aucune offre</option>
+              {offresProposees.map((p) => <option key={p.id} value={p.nom}>{p.nom}{p.actif ? '' : ' (désactivée)'}</option>)}
+            </Liste>
+          </Champ>
+        )}
+        {retirees.length > 0 && <Erreur message={`Non inclus dans l'offre ${f.offre}, retiré à l'enregistrement.`} />}
+
         <div className="space-y-4">
           {Object.entries(groupes).map(([groupe, liste]) => {
-            const tous = liste.every((l) => f.droits.includes(l.code));
+            const tous = liste.every((l) => horsOffre(l.code) || f.droits.includes(l.code));
             return (
               <fieldset key={groupe} className="rounded-xl border border-line p-3">
                 <legend className="flex w-full items-center justify-between px-1 text-sm font-semibold">
@@ -203,13 +228,16 @@ function FormProfil({ element, fonctions, onFermer, onEnregistre }) {
                 </legend>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {liste.map((fn) => {
-                    const actif = systeme || f.droits.includes(fn.code);
+                    const exclue = horsOffre(fn.code);
+                    const actif = systeme || (!exclue && f.droits.includes(fn.code));
+                    const bloquee = systeme || exclue;
                     return (
-                      <label key={fn.code} className={`flex items-start gap-3 rounded-lg p-2 ${systeme ? '' : 'cursor-pointer hover:bg-canvas'} ${actif ? 'bg-brand-soft/40' : ''}`}>
-                        <input type="checkbox" checked={actif} disabled={systeme} onChange={() => coche(fn.code)} className="mt-1 accent-[#e0590b]" />
+                      <label key={fn.code} title={exclue ? `Non inclus dans l'offre ${f.offre}` : undefined}
+                        className={`flex items-start gap-3 rounded-lg p-2 ${bloquee ? '' : 'cursor-pointer hover:bg-canvas'} ${actif ? 'bg-brand-soft/40' : ''} ${exclue ? 'opacity-50' : ''}`}>
+                        <input type="checkbox" checked={actif} disabled={bloquee} onChange={() => coche(fn.code)} className="mt-1 accent-[#e0590b]" />
                         <span>
                           <span className="block text-sm font-semibold text-ink">{fn.libelle}</span>
-                          <span className="text-xs text-muted">{fn.description}</span>
+                          <span className="text-xs text-muted">{exclue ? `Non inclus dans l'offre ${f.offre}.` : fn.description}</span>
                         </span>
                       </label>
                     );
