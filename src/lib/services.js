@@ -9,8 +9,8 @@ const multipart = (champs) => {
 
 // ------------------------------------------------------------------ profils (gérés par le super-admin)
 export const profils = {
-  /** Profils qu'on peut donner à un membre : [{ nom, description, fonctionnalites }]. */
-  assignables: async () => liste(await api('/profil')),
+  /** Profils qu'on peut donner à un membre du business (ceux que son offre permet) : [{ nom, description, fonctionnalites }]. */
+  assignables: async (business) => liste(await api(`/profil?business=${enc(business)}`)),
   droits: (profil) => api(`/profil/droits?profil=${enc(profil)}`),
 };
 
