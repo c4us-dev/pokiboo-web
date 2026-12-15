@@ -3,12 +3,19 @@
  * options incluses et fin d'accès (date de fin + délai de grâce). Le serveur applique les mêmes règles.
  */
 
-/** Options de l'offre lues dans une structure ou une offre brute de l'API. */
+/** Options de l'offre lues dans une structure ou une offre brute de l'API (mêmes règles que le serveur). */
 export const optionsOffre = (o = {}) => ({
-  tableau: [o.dashboardWeb, o.dashboard, o.miniDashboard].some((v) => v === true),
+  tableau: o.dashboardWeb === true || o.dashboard === true,
+  mini: o.miniDashboard === true,
   equipe: o.userManagement === true,
   fidelite: o.loyaltyAccess === true,
+  ia: o.iaActive === true,
 });
+
+/** Fonctionnalités de profil vendues selon l'offre, et l'option qui les inclut ; les autres sont dans toutes les offres. */
+export const OPTION_DE_FONCTIONNALITE = {
+  TABLEAU_BORD: 'tableau', MINI_TABLEAU_BORD: 'mini', EQUIPE: 'equipe', FIDELITE: 'fidelite', ASSISTANT_IA: 'ia',
+};
 
 /** Fin de l'accès : date de fin d'abonnement + délai de grâce ; null si aucune date ou offre gratuite. */
 export function finAcces(s = {}) {

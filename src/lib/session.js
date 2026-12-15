@@ -1,4 +1,4 @@
-import { blocage } from './offre';
+import { blocage, inclut, OPTION_DE_FONCTIONNALITE } from './offre';
 
 /** Session locale de l'utilisateur connecté (équivalent des SharedPreferences de l'app mobile). */
 const CLE = 'pokiboo_session';
@@ -39,10 +39,13 @@ export function droits(s = session.get()) {
   return Array.isArray(s?.droits) ? s.droits : droitsHistoriques(s?.profil);
 }
 
-/** L'utilisateur a-t-il accès à cette fonctionnalité ? */
-/** Le profil a-t-il cette fonctionnalité ? Avec une liste : au moins une. */
-export const peut = (code, s = session.get()) =>
-  Array.isArray(code) ? code.some((c) => droits(s).includes(c)) : droits(s).includes(code);
+/**
+ * L'utilisateur voit-il cette fonctionnalité dans le business choisi ? D'abord l'offre du business doit
+ * l'inclure (sinon jamais, même cochée dans le profil), ensuite son profil doit l'avoir.
+ * Avec une liste : au moins une. Le serveur applique la même règle.
+ */
+export const peut = (code, s = session.get(), biz = session.business()) =>
+  (Array.isArray(code) ? code : [code]).some((c) => inclut(biz, OPTION_DE_FONCTIONNALITE[c]) && droits(s).includes(c));
 
 /** Peut remplir un panier : Encaisser (payé) ou Vente à crédit (commande non réglée). */
 export const VENDRE = ['CAISSE', 'VENTE_CREDIT'];

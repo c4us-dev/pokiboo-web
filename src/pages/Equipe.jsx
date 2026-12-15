@@ -8,9 +8,9 @@ import { EnTete } from '../ui/Coque';
 import { useToast } from '../ui/toast';
 import { Bouton, Carte, Chargement, Champ, Erreur, Fenetre, Pastille, Saisie, Vide, useConfirmation, useDonnees, Avatar } from '../ui/kit';
 
-/** Profils proposés par Pokiboo (gérés par le super-admin) que l'offre du business permet, avec leur description. */
-function ChoixProfil({ biz, valeur, onChange }) {
-  const { donnees, chargement, erreur, recharger } = useDonnees(() => profils.assignables(biz.id), [biz.id]);
+/** Profils proposés par Pokiboo (gérés par le super-admin), avec leur description. */
+function ChoixProfil({ valeur, onChange }) {
+  const { donnees, chargement, erreur, recharger } = useDonnees(profils.assignables, []);
   const liste = donnees || [];
   if (chargement && !donnees) return <Chargement />;
   if (erreur) return <Erreur message={erreur} onReessayer={recharger} />;
@@ -87,7 +87,7 @@ export default function Equipe({ biz }) {
       </Carte>
       <NouveauMembre ouverte={ajout} biz={biz} onFermer={() => setAjout(false)} onCree={(infos) => { setAjout(false); setAcces(infos); recharger(); }} />
       <PartageAcces acces={acces} biz={biz} onFermer={() => setAcces(null)} />
-      <ChangerProfil biz={biz} membre={changement} onFermer={() => setChangement(null)}
+      <ChangerProfil membre={changement} onFermer={() => setChangement(null)}
         onChange={(u, profil, salaire) => {
           setDonnees((l) => l.map((x) => (x.id === u.id ? { ...x, profil, salaire } : x)));
           setChangement(null);
@@ -151,7 +151,7 @@ function NouveauMembre({ ouverte, biz, onFermer, onCree }) {
           <Champ label="Téléphone" aide="Son identifiant de connexion."><Saisie type="tel" value={f.telephone} onChange={maj('telephone')} /></Champ>
           <Champ label="E-mail (facultatif)"><Saisie type="email" value={f.email} onChange={maj('email')} /></Champ>
         </div>
-        <ChoixProfil biz={biz} valeur={f.profil} onChange={(profil) => setF({ ...f, profil })} />
+        <ChoixProfil valeur={f.profil} onChange={(profil) => setF({ ...f, profil })} />
         <Champ label="Salaire de base (FCFA par mois)" aide="Facultatif. La ristourne de ses ventes s'y ajoute en fin de mois (page Fidélité).">
           <Saisie inputMode="numeric" value={f.salaire} onChange={maj('salaire')} placeholder="Ex. 60 000" />
         </Champ>
@@ -183,7 +183,7 @@ function PartageAcces({ acces, biz, onFermer }) {
   );
 }
 
-function ChangerProfil({ biz, membre, onFermer, onChange }) {
+function ChangerProfil({ membre, onFermer, onChange }) {
   const [profil, setProfil] = useState('');
   const [salaire, setSalaire] = useState('');
   const [pour, setPour] = useState(null);
@@ -221,7 +221,7 @@ function ChangerProfil({ biz, membre, onFermer, onChange }) {
       </>}>
       <div className="space-y-4">
         <Erreur message={erreur} />
-        {membre && <ChoixProfil biz={biz} valeur={profil} onChange={setProfil} />}
+        {membre && <ChoixProfil valeur={profil} onChange={setProfil} />}
         <Champ label="Salaire de base (FCFA par mois)" aide="La ristourne de ses ventes s'y ajoute en fin de mois.">
           <Saisie inputMode="numeric" value={salaire} onChange={(e) => setSalaire(e.target.value)} placeholder="Ex. 60 000" />
         </Champ>
