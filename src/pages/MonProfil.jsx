@@ -35,7 +35,7 @@ export default function MonProfil() {
     }
   };
   const { donnees: m, chargement, erreur, recharger } = useDonnees(async () => {
-    const [mm, p] = await Promise.all([monMois(s.id, mois), paie.employe(s.id, mois).catch(() => null)]);
+    const [mm, p] = await Promise.all([monMois(s.id, mois, session.business()?.id), paie.employe(s.id, mois).catch(() => null)]);
     return { ...mm, recu: p?.verse || 0, paiements: p?.paiements || [] };
   }, [s.id, mois]);
 

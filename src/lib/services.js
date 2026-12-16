@@ -29,8 +29,12 @@ export const comptes = {
     api(`/user/reset-password/${id}`, { method: 'PATCH', body: { oldPassword, newPassword } }),
   pinOublie: (identifier) => api('/user/forgot-password', { method: 'POST', body: { identifier } }),
   equipe: async (idStructure) => liste(await api(`/user/users/${enc(idStructure)}`)),
-  modifier: (id, donnees) => api(`/user/update/${id}`, { method: 'PUT', body: donnees }),
-  activer: (id, actif) => api(`/user/${actif ? 'enable' : 'disable'}/${id}`, { method: 'PATCH' }),
+  /** {@code business} : le profil et le salaire ne changent que dans ce business. */
+  modifier: (id, donnees, business) =>
+    api(`/user/update/${id}${business ? `?business=${enc(business)}` : ''}`, { method: 'PUT', body: donnees }),
+  /** Active ou désactive la personne dans ce business seulement (ses autres business ne changent pas). */
+  activer: (id, actif, business) =>
+    api(`/user/${actif ? 'enable' : 'disable'}/${id}${business ? `?business=${enc(business)}` : ''}`, { method: 'PATCH' }),
   /** Photo de profil (JPEG, PNG ou WebP) : renvoie { userPhoto }. */
   photo: (id, fichier) => api(`/user/${enc(id)}/photo`, { method: 'PUT', body: multipart({ file: fichier }) }),
   retirerPhoto: (id) => api(`/user/${enc(id)}/photo`, { method: 'DELETE' }),
@@ -138,4 +142,8 @@ export const paie = {
 /** Tableau de bord du business sur [du, au], calculé par le serveur (mêmes chiffres que le mobile). */
 export const tableauDeBord = (id, du, au) => api(`/tableau-de-bord/${enc(id)}?du=${du}&au=${au}`);
 
-export const monMois = (userId, mois) => api(`/fidelite/vendeur/${enc(userId)}${mois ? `?mois=${mois}` : ''}`);
+/** Mois de la personne ; {@code business} : son profil et son salaire dans ce business. */
+export const monMois = (userId, mois, business) => {
+  const q = new URLSearchParams({ ...(mois ? { mois } : {}), ...(business ? { business } : {}) }).toString();
+  return api(`/fidelite/vendeur/${enc(userId)}${q ? `?${q}` : ''}`);
+};

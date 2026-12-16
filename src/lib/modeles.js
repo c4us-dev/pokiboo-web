@@ -54,6 +54,9 @@ export const structure = (s = {}) => ({
   },
   photo: url(s.structPhotoUrl, 'structure'),
   role: s.roleInStructure || '',
+  // Profil et fonctionnalités de la personne connectée dans ce business (ils peuvent différer d'un business à l'autre)
+  monProfil: s.monProfil || '',
+  mesDroits: Array.isArray(s.mesFonctionnalites) ? s.mesFonctionnalites : null,
   actif: actif(s),
   suspendu: s.suspendu === true,
   motifSuspension: s.motifSuspension || '',

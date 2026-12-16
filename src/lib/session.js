@@ -27,7 +27,14 @@ export const session = {
     localStorage.removeItem(CLE_BUSINESS);
   },
   business: () => lire(CLE_BUSINESS),
-  choisirBusiness: (b) => localStorage.setItem(CLE_BUSINESS, JSON.stringify(b)),
+  /**
+   * Business ouvert. Une même personne peut avoir un profil différent dans chacun de ses business :
+   * on prend celui de ce business (le serveur le donne avec la liste « Mes business »).
+   */
+  choisirBusiness(b) {
+    localStorage.setItem(CLE_BUSINESS, JSON.stringify(b));
+    if (b?.monProfil && this.get()) this.maj({ profil: b.monProfil, ...(Array.isArray(b.mesDroits) ? { droits: b.mesDroits } : {}) });
+  },
   oublierBusiness: () => localStorage.removeItem(CLE_BUSINESS),
 };
 
