@@ -170,7 +170,7 @@ function BandeauAbonnement({ biz }) {
     return (
       <div role="alert" className="flex items-start gap-2 border-b border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-800 sm:px-6 lg:px-8">
         <AlertTriangle size={18} className="mt-0.5 shrink-0" />
-        <span>L'abonnement de <b>{biz.nom}</b> a expiré. Seuls le catalogue et le stock restent accessibles : pas de vente ni de consultation des ventes. Contactez Pokiboo pour le renouveler.</span>
+        <span>L'abonnement de <b>{biz.nom}</b> a expiré. Seuls le catalogue et le stock restent accessibles : pas de vente ni de consultation des ventes. Pour le renouveler, contactez Pokiboo sur WhatsApp au +226 61 61 61 34 ou à support@c4uslabs.io.</span>
       </div>
     );
   }
@@ -178,7 +178,7 @@ function BandeauAbonnement({ biz }) {
     return (
       <div role="status" className="flex items-start gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900 sm:px-6 lg:px-8">
         <AlertTriangle size={18} className="mt-0.5 shrink-0" />
-        <span>L'abonnement de <b>{biz.nom}</b> est terminé : accès maintenu jusqu'au {jour(biz.finAcces)}. Contactez Pokiboo pour le renouveler.</span>
+        <span>L'abonnement de <b>{biz.nom}</b> est terminé : accès maintenu jusqu'au {jour(biz.finAcces)}. Pour le renouveler, contactez Pokiboo sur WhatsApp au +226 61 61 61 34.</span>
       </div>
     );
   }

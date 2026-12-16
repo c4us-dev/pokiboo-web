@@ -136,7 +136,7 @@ function NouveauMembre({ ouverte, biz, onFermer, onCree, onRattache }) {
       onCree({ nom: f.nom.trim(), telephone, profil: f.profil, pin });
     } catch (err) {
       setErreur(err.status === 400 && /^Erreur 400$/.test(err.message)
-        ? "Création refusée : le nombre d'utilisateurs de votre plan est peut-être atteint." : err.message);
+        ? "Création refusée : l'équipe a peut-être atteint le nombre de personnes permis par votre offre. Pour passer à une offre supérieure, contactez Pokiboo sur WhatsApp au +226 61 61 61 34." : err.message);
     } finally {
       setChargement(false);
     }

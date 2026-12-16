@@ -177,8 +177,8 @@ function MenuActions({ actions }) {
   );
 }
 
-/** Limite d'abonnement atteinte : message du serveur lisible. */
-const messageLimite = (e) => (/limite|maximum/i.test(e.message) ? `${e.message} Passez à un plan supérieur dans Réglages.` : e.message);
+/** Limite de l'offre atteinte : le message du serveur dit ce qui bloque, quoi faire et qui contacter. */
+const messageLimite = (e) => e.message;
 
 function FormCategorie({ cat, biz, onFermer, onEnregistre }) {
   const notifier = useToast();
