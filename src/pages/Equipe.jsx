@@ -43,9 +43,9 @@ export default function Equipe({ biz }) {
   const liste = [...(donnees || [])].sort((a, b) => Number(b.actif) - Number(a.actif) || a.nom.localeCompare(b.nom, 'fr'));
 
   const basculer = async (u) => {
-    if (u.actif && !(await confirmer({ titre: `Désactiver ${u.nom} ?`, texte: "Cette personne ne pourra plus se connecter. Vous pourrez la réactiver à tout moment.", action: 'Désactiver', danger: true }))) return;
+    if (u.actif && !(await confirmer({ titre: `Désactiver ${u.nom} ?`, texte: `Cette personne n'aura plus accès à « ${biz.nom} » (ses autres business ne changent pas). Vous pourrez la réactiver à tout moment.`, action: 'Désactiver', danger: true }))) return;
     try {
-      await comptes.activer(u.id, !u.actif);
+      await comptes.activer(u.id, !u.actif, biz.id);
       setDonnees((l) => l.map((x) => (x.id === u.id ? { ...x, actif: !u.actif } : x)));
       notifier(u.actif ? `${u.nom} est désactivé.` : `${u.nom} est réactivé.`);
     } catch (e) {
@@ -85,9 +85,11 @@ export default function Equipe({ biz }) {
           </ul>
         )}
       </Carte>
-      <NouveauMembre ouverte={ajout} biz={biz} onFermer={() => setAjout(false)} onCree={(infos) => { setAjout(false); setAcces(infos); recharger(); }} />
+      <NouveauMembre ouverte={ajout} biz={biz} onFermer={() => setAjout(false)}
+        onCree={(infos) => { setAjout(false); setAcces(infos); recharger(); }}
+        onRattache={(message) => { setAjout(false); notifier(message); recharger(); }} />
       <PartageAcces acces={acces} biz={biz} onFermer={() => setAcces(null)} />
-      <ChangerProfil membre={changement} onFermer={() => setChangement(null)}
+      <ChangerProfil membre={changement} biz={biz} onFermer={() => setChangement(null)}
         onChange={(u, profil, salaire) => {
           setDonnees((l) => l.map((x) => (x.id === u.id ? { ...x, profil, salaire } : x)));
           setChangement(null);
@@ -102,7 +104,7 @@ export default function Equipe({ biz }) {
 
 const pinAleatoire = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 10000).padStart(4, '0');
 
-function NouveauMembre({ ouverte, biz, onFermer, onCree }) {
+function NouveauMembre({ ouverte, biz, onFermer, onCree, onRattache }) {
   const [f, setF] = useState({ nom: '', telephone: '', email: '', profil: '', salaire: '' });
   const [chargement, setChargement] = useState(false);
   const [erreur, setErreur] = useState('');
@@ -121,14 +123,16 @@ function NouveauMembre({ ouverte, biz, onFermer, onCree }) {
     setChargement(true);
     setErreur('');
     try {
-      if (!(await comptes.telephoneLibre(telephone))) throw new Error('Ce numéro est déjà utilisé par un autre compte.');
-      if (email && !(await comptes.emailLibre(email))) throw new Error('Cette adresse e-mail est déjà utilisée.');
+      // Un numéro qui a déjà un compte Pokiboo (autre business) rejoint simplement l'équipe : pas de second compte
+      const existe = !(await comptes.telephoneLibre(telephone));
+      if (!existe && email && !(await comptes.emailLibre(email))) throw new Error('Cette adresse e-mail est déjà utilisée.');
       const pin = pinAleatoire();
-      await comptes.inscrire(
-        { userName: f.nom.trim(), userPhone: telephone, userPassword: pin, userProfile: f.profil, ...(email ? { userEmail: email } : {}), ...(salaire !== null ? { salaireBase: salaire } : {}) },
+      const r = await comptes.inscrire(
+        { userName: f.nom.trim(), userPhone: telephone, userPassword: pin, userProfile: f.profil, ...(email && !existe ? { userEmail: email } : {}), ...(salaire !== null ? { salaireBase: salaire } : {}) },
         { codeStructure: biz.code },
       );
       setF({ nom: '', telephone: '', email: '', profil: '', salaire: '' });
+      if (r?.rattache) return onRattache(r.message || `${r.userName || f.nom.trim()} rejoint votre équipe avec son code PIN habituel.`);
       onCree({ nom: f.nom.trim(), telephone, profil: f.profil, pin });
     } catch (err) {
       setErreur(err.status === 400 && /^Erreur 400$/.test(err.message)
@@ -148,7 +152,7 @@ function NouveauMembre({ ouverte, biz, onFermer, onCree }) {
         <Erreur message={erreur} />
         <Champ label="Nom complet"><Saisie value={f.nom} onChange={maj('nom')} /></Champ>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Champ label="Téléphone" aide="Son identifiant de connexion."><Saisie type="tel" value={f.telephone} onChange={maj('telephone')} /></Champ>
+          <Champ label="Téléphone" aide="Son identifiant de connexion. S'il a déjà un compte Pokiboo, il rejoint votre équipe avec son code habituel."><Saisie type="tel" value={f.telephone} onChange={maj('telephone')} /></Champ>
           <Champ label="E-mail (facultatif)"><Saisie type="email" value={f.email} onChange={maj('email')} /></Champ>
         </div>
         <ChoixProfil valeur={f.profil} onChange={(profil) => setF({ ...f, profil })} />
@@ -183,7 +187,7 @@ function PartageAcces({ acces, biz, onFermer }) {
   );
 }
 
-function ChangerProfil({ membre, onFermer, onChange }) {
+function ChangerProfil({ membre, biz, onFermer, onChange }) {
   const [profil, setProfil] = useState('');
   const [salaire, setSalaire] = useState('');
   const [pour, setPour] = useState(null);
@@ -204,7 +208,7 @@ function ChangerProfil({ membre, onFermer, onChange }) {
     try {
       await comptes.modifier(membre.id, {
         userName: membre.nom, userPhone: membre.telephone, userProfile: profil, ...(montant !== null ? { salaireBase: montant } : {}),
-      });
+      }, biz.id);
       onChange(membre, profil, montant ?? membre.salaire);
     } catch (e) {
       setErreur(e.message);
