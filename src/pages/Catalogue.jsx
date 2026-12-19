@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Barcode, FolderPlus, MoreHorizontal, Pencil, Plus, Tags, Trash2 } from 'lucide-react';
 import { categories as apiCategories, produits as apiProduits } from '../lib/services';
 import { categorie, produit } from '../lib/modeles';
@@ -157,21 +158,50 @@ export default function Catalogue({ biz }) {
   );
 }
 
+/**
+ * Menu « … » d'une ligne. Affiché par-dessus la page (position fixe, hors du tableau) : dans le tableau
+ * à défilement horizontal, il était coupé sous la dernière ligne. S'ouvre vers le haut si la place manque.
+ */
 function MenuActions({ actions }) {
-  const [ouvert, setOuvert] = useState(false);
+  const [position, setPosition] = useState(null);
+  const bouton = useRef(null);
+  const ouvert = position !== null;
+  const fermer = () => setPosition(null);
+
+  const basculer = () => {
+    if (ouvert) return fermer();
+    const r = bouton.current.getBoundingClientRect();
+    const hauteur = actions.length * 40 + 12;
+    const versLeHaut = r.bottom + hauteur + 8 > window.innerHeight && r.top > hauteur + 8;
+    setPosition({ droite: Math.max(8, window.innerWidth - r.right), ...(versLeHaut ? { bas: window.innerHeight - r.top + 4 } : { haut: r.bottom + 4 }) });
+  };
+
+  // La page défile ou la fenêtre change de taille : le menu, placé à l'écran, se referme
+  useEffect(() => {
+    if (!ouvert) return undefined;
+    window.addEventListener('scroll', fermer, true);
+    window.addEventListener('resize', fermer);
+    return () => {
+      window.removeEventListener('scroll', fermer, true);
+      window.removeEventListener('resize', fermer);
+    };
+  }, [ouvert]);
+
   return (
     <div className="relative">
-      <button type="button" aria-label="Plus d'actions" aria-expanded={ouvert} onClick={() => setOuvert(!ouvert)} onBlur={() => setTimeout(() => setOuvert(false), 150)}
+      <button ref={bouton} type="button" aria-label="Plus d'actions" aria-expanded={ouvert} onClick={basculer} onBlur={() => setTimeout(fermer, 150)}
         className="rounded-lg p-2 text-muted hover:bg-white hover:text-ink">
         <MoreHorizontal size={16} />
       </button>
-      {ouvert && (
-        <div className="absolute right-0 z-20 mt-1 w-52 rounded-xl border border-line bg-white py-1 shadow-lg">
+      {ouvert && createPortal(
+        <div role="menu" style={{ position: 'fixed', right: position.droite, top: position.haut, bottom: position.bas }}
+          className="z-50 w-52 rounded-xl border border-line bg-white py-1 text-left shadow-lg">
           {actions.map(([libelle, fn, danger]) => (
-            <button key={libelle} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { setOuvert(false); fn(); }}
+            <button key={libelle} type="button" role="menuitem" onMouseDown={(e) => e.preventDefault()} onClick={() => { fermer(); fn(); }}
               className={`block w-full px-4 py-2 text-left text-sm hover:bg-canvas ${danger ? 'text-red-700' : ''}`}>{libelle}</button>
           ))}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
