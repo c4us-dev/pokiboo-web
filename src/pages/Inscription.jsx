@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { CheckCircle2 } from 'lucide-react';
+import { CheckCircle2, Store } from 'lucide-react';
 import { comptes } from '../lib/services';
+import { entrepriseACreer } from '../lib/session';
+import { aller } from '../lib/router';
 import { Bouton, Champ, Erreur, Saisie, SaisiePin } from '../ui/kit';
 import CadrePublic from './Accueil';
 
@@ -11,6 +13,8 @@ export default function Inscription() {
   const [erreur, setErreur] = useState('');
   const [chargement, setChargement] = useState(false);
   const [termine, setTermine] = useState(false);
+  // Numéro déjà connu (employé d'un business…) : il peut créer son entreprise avec ce même numéro
+  const [dejaInscrit, setDejaInscrit] = useState('');
   const maj = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
   const valider = async (e) => {
@@ -29,7 +33,10 @@ export default function Inscription() {
     try {
       const telephone = f.telephone.replace(/\s/g, '');
       const email = f.email.trim().toLowerCase();
-      if (!(await comptes.telephoneLibre(telephone))) throw new Error('Ce numéro de téléphone est déjà utilisé.');
+      if (!(await comptes.telephoneLibre(telephone))) {
+        setDejaInscrit(telephone);
+        return;
+      }
       if (email && !(await comptes.emailLibre(email))) throw new Error('Cette adresse e-mail est déjà utilisée.');
       await comptes.inscrire({
         userName: f.nom.trim(),
@@ -45,6 +52,28 @@ export default function Inscription() {
       setChargement(false);
     }
   };
+
+  if (dejaInscrit) {
+    return (
+      <CadrePublic>
+        <div className="text-center">
+          <Store size={48} className="mx-auto text-brand" />
+          <h1 className="mt-4 text-2xl font-extrabold">Ce numéro a déjà un compte</h1>
+          <p className="mt-2 text-sm text-muted">
+            Vous travaillez peut-être déjà dans un business Pokiboo avec ce numéro. Vous pouvez créer votre propre entreprise
+            avec ce même numéro : connectez-vous avec votre code PIN habituel. Vous en serez l'administrateur, et vos accès
+            d'employé ne changent pas.
+          </p>
+          <Bouton className="mt-6 w-full py-3" onClick={() => { entrepriseACreer.demander(dejaInscrit); aller('/connexion'); }}>
+            Créer mon entreprise avec ce numéro
+          </Bouton>
+          <button type="button" onClick={() => setDejaInscrit('')} className="mt-4 text-sm font-medium text-muted hover:text-ink">
+            Utiliser un autre numéro
+          </button>
+        </div>
+      </CadrePublic>
+    );
+  }
 
   if (termine) {
     return (

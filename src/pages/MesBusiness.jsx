@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Building2, MapPin, Plus, Store } from 'lucide-react';
 import { business } from '../lib/services';
 import { structure } from '../lib/modeles';
-import { session, peut, pageDAccueil } from '../lib/session';
+import { entrepriseACreer, session, peut, pageDAccueil } from '../lib/session';
 import { aller } from '../lib/router';
 import { jour } from '../lib/format';
 import { deconnecter } from '../ui/Coque';
@@ -13,7 +13,8 @@ export default function MesBusiness() {
   const s = session.get();
   const notifier = useToast();
   const { donnees, chargement, erreur, recharger } = useDonnees(() => business.duUtilisateur(s.id), [s.id]);
-  const [creation, setCreation] = useState(false);
+  // Venu de l'inscription avec un numéro déjà connu : la création s'ouvre directement
+  const [creation, setCreation] = useState(() => entrepriseACreer.prendre());
   const liste = useMemo(
     () => (donnees || []).map(structure).filter((b) => b.id && !b.supprime).sort((a, b) => a.nom.localeCompare(b.nom, 'fr')),
     [donnees],
