@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Building2, MapPin, Plus, Store } from 'lucide-react';
 import { business } from '../lib/services';
 import { structure } from '../lib/modeles';
-import { session, peut, pageDAccueil } from '../lib/session';
+import { entrepriseACreer, session, peut, pageDAccueil } from '../lib/session';
 import { aller } from '../lib/router';
 import { jour } from '../lib/format';
 import { deconnecter } from '../ui/Coque';
@@ -13,12 +13,15 @@ export default function MesBusiness() {
   const s = session.get();
   const notifier = useToast();
   const { donnees, chargement, erreur, recharger } = useDonnees(() => business.duUtilisateur(s.id), [s.id]);
-  const [creation, setCreation] = useState(false);
+  // Venu de l'inscription avec un numéro déjà connu : la création s'ouvre directement
+  const [creation, setCreation] = useState(() => entrepriseACreer.prendre());
   const liste = useMemo(
     () => (donnees || []).map(structure).filter((b) => b.id && !b.supprime).sort((a, b) => a.nom.localeCompare(b.nom, 'fr')),
     [donnees],
   );
-  const proprietaire = peut('BUSINESS', s);
+  // Tout compte peut créer son business (un employé ailleurs aussi). Le gérer (désactiver…) dépend de
+  // son profil dans CE business : une même personne peut être Administrateur ici et Vente là.
+  const gere = (b) => (Array.isArray(b.mesDroits) ? b.mesDroits.includes('BUSINESS') : peut('BUSINESS', s));
   const [confirmer, fenetreConfirmation] = useConfirmation();
   const [enCours, setEnCours] = useState('');
 
@@ -41,7 +44,7 @@ export default function MesBusiness() {
 
   const ouvrir = (b) => {
     if (b.suspendu) return notifier(`${b.nom} a été suspendu par Pokiboo. Contactez le support pour le réactiver.`, 'erreur');
-    if (!b.actif) return notifier(proprietaire ? `${b.nom} est désactivé. Utilisez « Réactiver » pour l'ouvrir.` : `${b.nom} est désactivé. Contactez votre responsable.`, 'erreur');
+    if (!b.actif) return notifier(gere(b) ? `${b.nom} est désactivé. Utilisez « Réactiver » pour l'ouvrir.` : `${b.nom} est désactivé. Contactez votre responsable.`, 'erreur');
     session.choisirBusiness(b);
     aller(pageDAccueil());
   };
@@ -67,15 +70,15 @@ export default function MesBusiness() {
             <h1 className="text-2xl font-extrabold tracking-tight">Bonjour {s.nom.split(' ')[0]} 👋</h1>
             <p className="mt-1 text-sm text-muted">Choisissez le business à ouvrir.</p>
           </div>
-          {proprietaire && <Bouton icone={Plus} onClick={() => setCreation(true)}>Nouveau business</Bouton>}
+          <Bouton icone={Plus} onClick={() => setCreation(true)}>Nouveau business</Bouton>
         </div>
 
         <Erreur message={erreur} onReessayer={recharger} />
         {chargement && !donnees ? <Chargement /> : liste.length === 0 ? (
           <Carte>
             <Vide icone={Store} titre="Aucun business pour le moment"
-              texte={proprietaire ? 'Créez votre première boutique pour commencer à vendre.' : "Demandez à votre responsable de vous ajouter à son business."}
-              action={proprietaire && <Bouton icone={Plus} onClick={() => setCreation(true)}>Créer mon business</Bouton>} />
+              texte="Créez votre boutique pour commencer à vendre, ou demandez à votre responsable de vous ajouter à son business."
+              action={<Bouton icone={Plus} onClick={() => setCreation(true)}>Créer mon business</Bouton>} />
           </Carte>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -95,7 +98,7 @@ export default function MesBusiness() {
                   {b.finAbonnement && <Pastille>Jusqu'au {jour(b.finAbonnement)}</Pastille>}
                 </div>
               </button>
-              {proprietaire && !b.suspendu && (
+              {gere(b) && !b.suspendu && (
                 <div className="flex justify-end border-t border-line px-4 py-2">
                   <Bouton variante="secondaire" petit chargement={enCours === b.id} onClick={() => basculer(b)}
                     className={b.actif ? 'text-red-700' : ''}>
@@ -175,7 +178,8 @@ function NouveauBusiness({ ouverte, onFermer, onCree }) {
       if (photo && b.id) {
         try {
           await business.photo(b.id, photo);
-          b = structure(await business.lire(b.id));
+          // La relecture ne porte pas le profil du créateur dans ce business : on garde celui de la création
+          b = { ...structure(await business.lire(b.id)), monProfil: b.monProfil, mesDroits: b.mesDroits };
         } catch {
           notifier("Business créé, mais la photo n'a pas pu être envoyée.", 'erreur');
         }

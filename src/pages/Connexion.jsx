@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { MESSAGE_SESSION } from '../lib/api';
 import { comptes } from '../lib/services';
-import { session } from '../lib/session';
+import { entrepriseACreer, session } from '../lib/session';
 import { aller } from '../lib/router';
 import { useToast } from '../ui/toast';
 import { Bouton, Champ, Erreur, Fenetre, Saisie, SaisiePin } from '../ui/kit';
@@ -9,7 +9,7 @@ import CadrePublic from './Accueil';
 
 export default function Connexion({ onConnecte }) {
   const notifier = useToast();
-  const [identifiant, setIdentifiant] = useState('');
+  const [identifiant, setIdentifiant] = useState(() => entrepriseACreer.telephone() || '');
   const [pin, setPin] = useState('');
   const [chargement, setChargement] = useState(false);
   // Message laissé par une session refusée (jeton expiré, PIN changé ailleurs…)
@@ -52,7 +52,11 @@ export default function Connexion({ onConnecte }) {
   return (
     <CadrePublic>
       <h1 className="text-2xl font-extrabold tracking-tight">Connexion</h1>
-      <p className="mt-1 text-sm text-muted">Utilisez le même compte que sur l'application mobile.</p>
+      <p className="mt-1 text-sm text-muted">
+        {entrepriseACreer.telephone()
+          ? 'Entrez votre code PIN habituel pour créer votre entreprise avec ce numéro.'
+          : "Utilisez le même compte que sur l'application mobile."}
+      </p>
 
       <form onSubmit={connecter} className="mt-8 space-y-4" noValidate>
         <Erreur message={erreur} />

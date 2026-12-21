@@ -86,3 +86,19 @@ function droitsHistoriques(profil) {
 
 /** Identifiant de la structure, quel que soit le format reçu. */
 export const idBusiness = (b) => String(b?.idStructure ?? b?.id ?? b?.structureId ?? '');
+
+/**
+ * Inscription avec un numéro qui a déjà un compte (souvent un employé) : il garde son compte
+ * et crée sa propre entreprise après s'être connecté. Retenu le temps de la connexion.
+ */
+const CLE_ENTREPRISE = 'pokiboo_entreprise_a_creer';
+export const entrepriseACreer = {
+  demander: (telephone) => sessionStorage.setItem(CLE_ENTREPRISE, telephone),
+  telephone: () => sessionStorage.getItem(CLE_ENTREPRISE),
+  /** Lit la demande et l'efface (une seule ouverture de la fenêtre « Nouveau business »). */
+  prendre: () => {
+    const t = sessionStorage.getItem(CLE_ENTREPRISE);
+    sessionStorage.removeItem(CLE_ENTREPRISE);
+    return t !== null;
+  },
+};

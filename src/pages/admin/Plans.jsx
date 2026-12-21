@@ -91,7 +91,7 @@ export default function Plans() {
                 <ul className="mt-4 space-y-1 text-sm">
                   <li>{limite(p.nombreBusiness, 'business', 'Business illimités')}</li>
                   <li>{limite(p.categoriesParBusiness, 'catégories', 'Catégories illimitées')} par business</li>
-                  <li>{limite(p.produitsParBusiness, 'produits', 'Produits illimités')} par business</li>
+                  <li>{limite(p.produitsParBusiness, 'produits', 'Produits illimités')} par catégorie</li>
                 </ul>
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {OPTIONS.filter(([cle]) => p[cle]).map(([cle, libelle]) => (
@@ -227,7 +227,7 @@ function FormPlan({ plan, onFermer, onEnregistre }) {
           <div className="grid gap-4 sm:grid-cols-3">
             <Champ label="Business"><Saisie inputMode="numeric" value={f.nombreBusiness} onChange={maj('nombreBusiness')} /></Champ>
             <Champ label="Catégories / business"><Saisie inputMode="numeric" value={f.categoriesParBusiness} onChange={maj('categoriesParBusiness')} /></Champ>
-            <Champ label="Produits / business"><Saisie inputMode="numeric" value={f.produitsParBusiness} onChange={maj('produitsParBusiness')} /></Champ>
+            <Champ label="Produits / catégorie"><Saisie inputMode="numeric" value={f.produitsParBusiness} onChange={maj('produitsParBusiness')} /></Champ>
           </div>
         </fieldset>
 
