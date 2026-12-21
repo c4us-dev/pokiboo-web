@@ -89,16 +89,22 @@ export const idBusiness = (b) => String(b?.idStructure ?? b?.id ?? b?.structureI
 
 /**
  * Inscription avec un numéro qui a déjà un compte (souvent un employé) : il garde son compte
- * et crée sa propre entreprise après s'être connecté. Retenu le temps de la connexion.
+ * et crée sa propre entreprise en se connectant juste après. La demande ne vaut que pour cette
+ * connexion : quitter la page de connexion sans se connecter l'annule.
  */
-const CLE_ENTREPRISE = 'pokiboo_entreprise_a_creer';
+let numeroDemande = null; // inscription → page de connexion
+let creationAOuvrir = false; // connexion réussie → « Mes business »
 export const entrepriseACreer = {
-  demander: (telephone) => sessionStorage.setItem(CLE_ENTREPRISE, telephone),
-  telephone: () => sessionStorage.getItem(CLE_ENTREPRISE),
-  /** Lit la demande et l'efface (une seule ouverture de la fenêtre « Nouveau business »). */
+  demander: (telephone) => { numeroDemande = telephone; },
+  telephone: () => numeroDemande,
+  /** La page de connexion est quittée : la demande ne sert plus. */
+  oublier: () => { numeroDemande = null; },
+  /** Connexion réussie depuis la demande : « Mes business » ouvrira la création. */
+  confirmer: () => { creationAOuvrir = true; },
+  /** Lu une seule fois par « Mes business ». */
   prendre: () => {
-    const t = sessionStorage.getItem(CLE_ENTREPRISE);
-    sessionStorage.removeItem(CLE_ENTREPRISE);
-    return t !== null;
+    const oui = creationAOuvrir;
+    creationAOuvrir = false;
+    return oui;
   },
 };

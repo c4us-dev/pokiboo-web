@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MESSAGE_SESSION } from '../lib/api';
 import { comptes } from '../lib/services';
 import { entrepriseACreer, session } from '../lib/session';
@@ -9,7 +9,10 @@ import CadrePublic from './Accueil';
 
 export default function Connexion({ onConnecte }) {
   const notifier = useToast();
-  const [identifiant, setIdentifiant] = useState(() => entrepriseACreer.telephone() || '');
+  // Venu de l'inscription avec un numéro déjà connu : créer son entreprise après la connexion
+  const [numeroEntreprise] = useState(() => entrepriseACreer.telephone());
+  useEffect(() => () => entrepriseACreer.oublier(), []);
+  const [identifiant, setIdentifiant] = useState(numeroEntreprise || '');
   const [pin, setPin] = useState('');
   const [chargement, setChargement] = useState(false);
   // Message laissé par une session refusée (jeton expiré, PIN changé ailleurs…)
@@ -27,6 +30,7 @@ export default function Connexion({ onConnecte }) {
       // Fonctionnalités de son profil (absentes si le serveur est plus ancien : déduites du profil)
       ...(Array.isArray(u.fonctionnalites) ? { droits: u.fonctionnalites } : {}),
     });
+    if (numeroEntreprise) entrepriseACreer.confirmer();
     aller('/business');
     onConnecte();
   };
@@ -53,7 +57,7 @@ export default function Connexion({ onConnecte }) {
     <CadrePublic>
       <h1 className="text-2xl font-extrabold tracking-tight">Connexion</h1>
       <p className="mt-1 text-sm text-muted">
-        {entrepriseACreer.telephone()
+        {numeroEntreprise
           ? 'Entrez votre code PIN habituel pour créer votre entreprise avec ce numéro.'
           : "Utilisez le même compte que sur l'application mobile."}
       </p>
