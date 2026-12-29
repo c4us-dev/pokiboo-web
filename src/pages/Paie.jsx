@@ -114,7 +114,7 @@ export default function Paie({ biz }) {
             )}
           </Carte>
           <p className="mt-3 text-xs text-muted">
-            Chaque paiement est aussi enregistré dans les Dépenses (catégorie Salaires). Les ristournes comptent les ventes non annulées du mois.
+            Chaque paiement est aussi enregistré dans les Dépenses (catégorie Salaires). Les ristournes comptent l'argent encaissé dans le mois : ventes payées et règlements des ventes à crédit.
           </p>
         </>
       )}

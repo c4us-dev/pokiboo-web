@@ -102,7 +102,7 @@ function Reglages({ biz, initial, onEnregistre }) {
         {r.ristourneActive && (
           <div className="mt-5 space-y-4">
             <Champ label="Pourcentage de chaque vente (%)"><Saisie inputMode="decimal" value={r.tauxRistourne} onChange={maj('tauxRistourne')} required /></Champ>
-            <p className="rounded-xl bg-canvas px-3 py-2 text-sm">Exemple : pour une vente de <b>{fcfa(EXEMPLE)}</b>, le vendeur reçoit <b>{fcfa(exempleRistourne)}</b>.
+            <p className="rounded-xl bg-canvas px-3 py-2 text-sm">Exemple : pour une vente de <b>{fcfa(EXEMPLE)}</b>, le vendeur reçoit <b>{fcfa(exempleRistourne)}</b> une fois la vente payée (à crédit : au fur et à mesure des règlements).
               <span className="block text-xs text-muted">Le taux s'applique aux nouvelles ventes ; les ventes passées gardent celui du jour de la vente.</span></p>
           </div>
         )}
@@ -130,7 +130,7 @@ function Ristournes({ biz }) {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-4">
         <div>
           <h2 className="font-bold">À verser en fin de mois</h2>
-          <p className="text-xs text-muted">{moisLong(mois)} · salaire de base + ristourne des ventes non annulées</p>
+          <p className="text-xs text-muted">{moisLong(mois)} · salaire de base + ristourne sur l'encaissé du mois</p>
         </div>
         <Saisie type="month" value={mois} max={isoMois()} onChange={(e) => e.target.value && setMois(e.target.value)} className="w-auto" />
       </div>

@@ -150,7 +150,7 @@ export default function MonProfil() {
                   </li>
                 </ul>
               )}
-              <p className="px-4 pb-4 pt-2 text-xs text-muted">La ristourne est un pourcentage de vos ventes non annulées, fixé par l'administrateur de chaque boutique.</p>
+              <p className="px-4 pb-4 pt-2 text-xs text-muted">La ristourne est un pourcentage de ce que vous encaissez : une vente payée compte tout de suite, une vente à crédit au fur et à mesure de ses règlements. Le taux est fixé par l'administrateur de chaque boutique.</p>
             </>
           )}
         </Carte>
