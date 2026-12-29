@@ -20,7 +20,7 @@ const jourLong = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR'
 const decaler = (iso, n) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return isoJour(d); };
 
 /** Mise à jour automatique de la liste tant que l'onglet est visible. */
-const INTERVALLE = 20000;
+const INTERVALLE = 10000;
 const TONS = { COMPLETED: 'border-l-emerald-500', PENDING: 'border-l-amber-500', CANCELLED: 'border-l-red-400' };
 
 /** Plus grande date de mise à jour reçue, moins 2 minutes (marge entre horloges). */
