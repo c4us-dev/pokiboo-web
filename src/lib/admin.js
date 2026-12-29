@@ -48,6 +48,12 @@ const referentiel = (chemin) => ({
 });
 
 export const admin = {
+  /** Statistiques globales, ou d'un business (structure) ; pas : JOUR ou MOIS. */
+  statistiques: ({ du, au, pas, structure }) => {
+    const q = new URLSearchParams({ du, au, pas });
+    if (structure) q.set('structure', structure);
+    return appel(`/statistiques?${q}`);
+  },
   profils: referentiel('profils'),
   fonctionnalites: () => appel('/fonctionnalites'),
   types: referentiel('types'),

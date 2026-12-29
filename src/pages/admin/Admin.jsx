@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Building2, Gem, LogOut, MapPin, Menu, ShieldCheck, Tags, UserCog, Wallet, X } from 'lucide-react';
+import { BarChart3, Building2, Gem, LogOut, MapPin, Menu, ShieldCheck, Tags, UserCog, Wallet, X } from 'lucide-react';
 import { adminSession, connexionAdmin } from '../../lib/admin';
 import { aller } from '../../lib/router';
 import { Bouton, Champ, Erreur, Saisie } from '../../ui/kit';
 import CadrePublic from '../Accueil';
 import Structures from './Structures';
+import Statistiques from './Statistiques';
 import Plans from './Plans';
 import Referentiel from './Referentiel';
 import ModesPaiement from './ModesPaiement';
@@ -12,6 +13,7 @@ import Profils from './Profils';
 
 const SECTIONS = [
   { chemin: '/admin', libelle: 'Business', icone: Building2, rendu: () => <Structures /> },
+  { chemin: '/admin/statistiques', libelle: 'Statistiques', icone: BarChart3, rendu: () => <Statistiques /> },
   { chemin: '/admin/plans', libelle: 'Plans', icone: Gem, rendu: () => <Plans /> },
   { chemin: '/admin/profils', libelle: 'Profils et droits', icone: UserCog, rendu: () => <Profils /> },
   { chemin: '/admin/paiements', libelle: 'Modes de paiement', icone: Wallet, rendu: () => <ModesPaiement /> },
