@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, BarChart3, Clock, PackageX, QrCode, Undo2 } from 'lucide-react';
+import { AlertTriangle, BarChart3, ChevronDown, Clock, PackageX, QrCode, Undo2 } from 'lucide-react';
 import { tableauDeBord } from '../lib/services';
 import { fcfa, isoJour, jour, moisLong, nombre } from '../lib/format';
 import { peut } from '../lib/session';
@@ -161,11 +161,8 @@ function Modes({ modes }) {
 function Equipe({ t, voitPaie }) {
   const actifs = t.equipe.filter((m) => m.nombreVentes > 0 || m.encaisse > 0 || m.nonReglees > 0 || (voitPaie && m.paieDue > 0));
   return (
-    <Carte className="overflow-hidden">
-      <div className="border-b border-line p-4">
-        <h2 className="font-bold">Équipe</h2>
-        <p className="text-xs text-muted">Ventes et ristournes de la période ; commandes non réglées à ce jour{voitPaie ? ` ; paie de ${moisLong(t.moisPaie)}` : ''}</p>
-      </div>
+    <Repliable cle="equipe" titre="Équipe" nombre={actifs.length}
+      sousTitre={`Ventes et ristournes de la période ; commandes non réglées à ce jour${voitPaie ? ` ; paie de ${moisLong(t.moisPaie)}` : ''}`}>
       {actifs.length === 0 ? <p className="p-4 text-sm text-muted">Pas d'activité de l'équipe sur la période.</p> : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -196,20 +193,19 @@ function Equipe({ t, voitPaie }) {
           </table>
         </div>
       )}
-    </Carte>
+    </Repliable>
   );
 }
 
 function NonReglees({ t }) {
   return (
-    <Carte className="self-start">
-      <div className="flex items-center justify-between border-b border-line p-4">
-        <div>
-          <h2 className="font-bold">Commandes non réglées</h2>
-          <p className="text-xs text-muted">{fcfa(t.totalNonRegle)} à recouvrer au total, les plus anciennes d'abord</p>
+    <Repliable cle="nonReglees" titre="Commandes non réglées" nombre={t.nonReglees.length} className="self-start"
+      sousTitre={`${fcfa(t.totalNonRegle)} à recouvrer au total, les plus anciennes d'abord`}>
+      {peut('VENTES_HISTORIQUE') && t.nonReglees.length > 0 && (
+        <div className="flex justify-end px-4 pt-2">
+          <button type="button" onClick={() => aller('/ventes')} className="text-sm font-semibold text-brand-dark hover:underline">Voir les ventes</button>
         </div>
-        {peut('VENTES_HISTORIQUE') && <button type="button" onClick={() => aller('/ventes')} className="text-sm font-semibold text-brand-dark hover:underline">Ventes</button>}
-      </div>
+      )}
       {t.nonReglees.length === 0 ? <p className="p-4 text-sm text-muted">Aucune commande en attente de paiement.</p> : (
         <ul className="divide-y divide-line">
           {t.nonReglees.map((c) => (
@@ -225,7 +221,7 @@ function NonReglees({ t }) {
           ))}
         </ul>
       )}
-    </Carte>
+    </Repliable>
   );
 }
 
@@ -236,10 +232,9 @@ function AVerifier({ v }) {
     ...v.stockBas.map((p) => ({ icone: PackageX, ton: 'text-amber-600', texte: `${p.nom} : ${nombre(p.quantite)} en stock (seuil ${nombre(p.seuil)})`, lien: '/stock' })),
   ].filter(Boolean);
   return (
-    <Carte className="p-5">
-      <h2 className="mb-3 flex items-center gap-2 font-bold"><AlertTriangle size={18} className="text-amber-600" /> À vérifier</h2>
-      {lignes.length === 0 ? <p className="text-sm text-muted">Rien à signaler.</p> : (
-        <ul className="space-y-2 text-sm">
+    <Repliable cle="aVerifier" titre={<><AlertTriangle size={18} className="text-amber-600" /> À vérifier</>} nombre={lignes.length} alerte>
+      {lignes.length === 0 ? <p className="p-4 text-sm text-muted">Rien à signaler.</p> : (
+        <ul className="space-y-2 p-3 text-sm">
           {lignes.map((l, i) => {
             const Icone = l.icone;
             return (
@@ -252,17 +247,16 @@ function AVerifier({ v }) {
           })}
         </ul>
       )}
-    </Carte>
+    </Repliable>
   );
 }
 
 function TopProduits({ produits }) {
   const max = useMemo(() => Math.max(1, ...produits.map((p) => p.montant)), [produits]);
   return (
-    <Carte className="p-5">
-      <h2 className="mb-4 font-bold">Produits les plus vendus</h2>
-      {produits.length === 0 ? <p className="text-sm text-muted">Pas de vente sur la période.</p> : (
-        <ul className="space-y-3">
+    <Repliable cle="produits" titre="Produits les plus vendus" nombre={produits.length}>
+      {produits.length === 0 ? <p className="p-4 text-sm text-muted">Pas de vente sur la période.</p> : (
+        <ul className="space-y-3 p-4">
           {produits.map((p) => (
             <li key={p.nom}>
               <div className="mb-1 flex justify-between gap-2 text-sm"><span className="truncate font-medium">{p.nom}</span><span className="num shrink-0 text-muted">{nombre(p.quantite)} · <b className="text-ink">{fcfa(p.montant)}</b></span></div>
@@ -271,6 +265,36 @@ function TopProduits({ produits }) {
           ))}
         </ul>
       )}
+    </Repliable>
+  );
+}
+
+/** Sections dépliées, gardées pour la session du navigateur. */
+const CLE_OUVERTES = 'pokiboo_tdb_ouvertes';
+const lireOuvertes = () => { try { return JSON.parse(sessionStorage.getItem(CLE_OUVERTES)) || []; } catch { return []; } };
+
+/** Carte repliable, fermée par défaut : titre, compteur (rouge si `alerte` et non nul) et flèche. */
+function Repliable({ cle, titre, sousTitre, nombre: n, alerte = false, className = '', children }) {
+  const [ouverte, setOuverte] = useState(() => lireOuvertes().includes(cle));
+  const basculer = () => {
+    const suivant = !ouverte;
+    setOuverte(suivant);
+    const autres = lireOuvertes().filter((c) => c !== cle);
+    sessionStorage.setItem(CLE_OUVERTES, JSON.stringify(suivant ? [...autres, cle] : autres));
+  };
+  const rouge = alerte && n > 0;
+  return (
+    <Carte className={`overflow-hidden ${className}`}>
+      <button type="button" onClick={basculer} aria-expanded={ouverte}
+        className={`flex w-full items-center gap-3 p-4 text-left hover:bg-canvas ${ouverte ? 'border-b border-line' : ''}`}>
+        <div className="min-w-0 flex-1">
+          <h2 className="flex items-center gap-2 font-bold">{titre}</h2>
+          {sousTitre && <p className="text-xs text-muted">{sousTitre}</p>}
+        </div>
+        <span className={`num rounded-full px-2.5 py-0.5 text-xs font-bold ${rouge ? 'bg-red-50 text-red-700' : 'bg-canvas text-muted'}`}>{n}</span>
+        <ChevronDown size={18} className={`shrink-0 text-muted transition-transform ${ouverte ? 'rotate-180' : ''}`} />
+      </button>
+      {ouverte && children}
     </Carte>
   );
 }
