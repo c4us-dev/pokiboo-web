@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Banknote, ChevronLeft, ChevronRight, CloudCheck, CloudOff, HandCoins, Info, Minus, Pencil, Plus, Receipt, RefreshCw, Trash2, Undo2 } from 'lucide-react';
+import { Banknote, ChevronLeft, ChevronRight, CloudCheck, CloudOff, Eye, HandCoins, Info, Minus, Pencil, Plus, Printer, Receipt, RefreshCw, Trash2, Undo2, XCircle } from 'lucide-react';
 import { ventes as apiVentes, produits as apiProduits } from '../lib/services';
 import { vente, produit, STATUTS } from '../lib/modeles';
 import { useModesPaiement } from '../lib/modesPaiement';
@@ -219,11 +219,12 @@ export default function Ventes({ biz }) {
     }
   };
 
-  const actions = (v, grand) => (
+  /** Téléphone : boutons avec texte, « Encaisser » sur sa propre ligne. */
+  const actions = (v) => (
     <>
       {reglable && v.statut === 'PENDING' && (
-        <Bouton petit={!grand} className={grand ? 'w-full' : ''} onClick={() => setReglement(v)}>
-          <Banknote size={16} /> {grand ? `Encaisser ${fcfa(v.credit)}` : 'Encaisser'}
+        <Bouton className="w-full" onClick={() => setReglement(v)}>
+          <Banknote size={16} /> Encaisser {fcfa(v.credit)}
         </Bouton>
       )}
       <Bouton petit variante="secondaire" onClick={() => setDetail(v)}>Détail</Bouton>
@@ -231,6 +232,19 @@ export default function Ventes({ biz }) {
       <Bouton petit variante="secondaire" onClick={() => setRecu(v)}>Reçu</Bouton>
       {annulable(v) && <Bouton petit variante="fantome" className="text-red-700" onClick={() => annuler(v)}>Annuler</Bouton>}
     </>
+  );
+
+  /** Ordinateur : une seule ligne, « Encaisser » en clair et des icônes nommées au survol. */
+  const actionsCompactes = (v) => (
+    <div className="flex items-center justify-end gap-1">
+      {reglable && v.statut === 'PENDING' && (
+        <Bouton petit className="mr-1" onClick={() => setReglement(v)}><Banknote size={15} /> Encaisser</Bouton>
+      )}
+      <Icone titre="Détail" onClick={() => setDetail(v)}><Eye size={16} /></Icone>
+      {peutModifier(v) && <Icone titre="Modifier" onClick={() => setModification(v)}><Pencil size={16} /></Icone>}
+      <Icone titre="Reçu" onClick={() => setRecu(v)}><Printer size={16} /></Icone>
+      {annulable(v) && <Icone titre="Annuler" danger onClick={() => annuler(v)}><XCircle size={16} /></Icone>}
+    </div>
   );
 
   const infos = (v) => (
@@ -331,7 +345,7 @@ export default function Ventes({ biz }) {
                     <p className="mt-1.5 truncate text-sm text-ink/80">{resume(v)}</p>
                     {infos(v)}
                   </button>
-                  <div className="mt-2.5 flex flex-wrap gap-1.5">{actions(v, true)}</div>
+                  <div className="mt-2.5 flex flex-wrap gap-1.5">{actions(v)}</div>
                 </li>
               ))}
             </ul>
@@ -371,8 +385,8 @@ export default function Ventes({ biz }) {
                         {v.credit > 0 && <p className="text-xs font-medium text-amber-700">Reste {fcfa(v.credit)}</p>}
                       </td>
                       <td className="px-4 py-3"><Pastille ton={STATUTS[v.statut]?.ton}>{STATUTS[v.statut]?.libelle || v.statut}</Pastille></td>
-                      <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
-                        <div className="ml-auto flex max-w-56 flex-wrap justify-end gap-1.5">{actions(v, false)}</div>
+                      <td className="whitespace-nowrap px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                        {actionsCompactes(v)}
                       </td>
                     </tr>
                   ))}
@@ -403,6 +417,22 @@ export default function Ventes({ biz }) {
       <Recu vente={recu} biz={biz} onFermer={() => setRecu(null)} />
       {fenetreConfirmation}
     </>
+  );
+}
+
+/** Bouton icône d'une ligne du tableau, avec son nom en bulle au survol. */
+function Icone({ titre, danger, onClick, children }) {
+  return (
+    <span className="group relative inline-flex">
+      <button type="button" onClick={onClick} aria-label={titre}
+        className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-white transition-colors ${
+          danger ? 'text-red-700 hover:border-red-200 hover:bg-red-50' : 'text-ink hover:bg-canvas'}`}>
+        {children}
+      </button>
+      <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-md bg-ink px-2 py-1 text-xs font-medium text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+        {titre}
+      </span>
+    </span>
   );
 }
 
