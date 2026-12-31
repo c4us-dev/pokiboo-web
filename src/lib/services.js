@@ -25,6 +25,8 @@ export const comptes = {
   telephoneLibre: async (phone) => (await api(`/user/check-phone?phone=${enc(phone)}`))?.available !== false,
   premierPin: (id, oldPassword, newPassword, token) =>
     api(`/user/change-password/${id}`, { method: 'PATCH', body: { oldPassword, newPassword }, token }),
+  /** Nom, e-mail et numéro de la personne elle-même (tous ses business) ; le PIN si le numéro ou l'e-mail change. */
+  mesInformations: (id, infos) => api(`/user/${enc(id)}/mes-informations`, { method: 'PUT', body: infos }),
   changerPin: (id, oldPassword, newPassword) =>
     api(`/user/reset-password/${id}`, { method: 'PATCH', body: { oldPassword, newPassword } }),
   pinOublie: (identifier) => api('/user/forgot-password', { method: 'POST', body: { identifier } }),
