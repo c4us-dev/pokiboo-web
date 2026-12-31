@@ -5,7 +5,7 @@ import { fcfa, isoJour, isoMois, jour, lireNombre, moisLong } from '../lib/forma
 import { session } from '../lib/session';
 import { EnTete } from '../ui/Coque';
 import { useToast } from '../ui/toast';
-import { Bouton, Carte, Chargement, Champ, Erreur, Fenetre, Saisie, Vide, useConfirmation, useDonnees } from '../ui/kit';
+import { Bouton, Carte, Chargement, Champ, Erreur, Fenetre, Pastille, Saisie, Vide, useConfirmation, useDonnees } from '../ui/kit';
 
 const lire = (d) => ({
   id: d.id,
@@ -13,6 +13,8 @@ const lire = (d) => ({
   montant: lireNombre(d.amount) || 0,
   date: d.dateDepense ? String(d.dateDepense).slice(0, 10) : '',
   auteur: d.userName || '',
+  perte: d.categorie === 'PERTES',
+  salaire: d.categorie === 'SALAIRES',
 });
 
 export default function Depenses({ biz }) {
@@ -28,11 +30,16 @@ export default function Depenses({ biz }) {
   const total = liste.reduce((s, d) => s + d.montant, 0);
 
   const supprimer = async (d) => {
-    if (!(await confirmer({ titre: 'Supprimer cette dépense ?', texte: `${d.intitule} · ${fcfa(d.montant)}`, action: 'Supprimer', danger: true }))) return;
+    if (!(await confirmer({
+      titre: d.perte ? 'Annuler cette perte ?' : 'Supprimer cette dépense ?',
+      texte: `${d.intitule} · ${fcfa(d.montant)}${d.perte ? '. La quantité revient dans le stock.' : ''}`,
+      action: d.perte ? 'Annuler la perte' : 'Supprimer',
+      danger: true,
+    }))) return;
     try {
       await apiDepenses.supprimer(d.id);
       setDonnees((l) => l.filter((x) => x.id !== d.id));
-      notifier('Dépense supprimée.');
+      notifier(d.perte ? 'Perte annulée : le stock est rétabli.' : 'Dépense supprimée.');
     } catch (e) {
       notifier(e.message, 'erreur');
     }
@@ -57,7 +64,11 @@ export default function Depenses({ biz }) {
             {liste.map((d) => (
               <li key={d.id} className="flex items-center gap-4 px-4 py-3">
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold">{d.intitule}</p>
+                  <p className="font-semibold">
+                    {d.perte && <span className="mr-1.5 align-middle"><Pastille ton="danger">Perte de stock</Pastille></span>}
+                    {d.salaire && <span className="mr-1.5 align-middle"><Pastille ton="neutre">Salaire</Pastille></span>}
+                    {d.intitule}
+                  </p>
                   <p className="text-xs text-muted">{jour(d.date)}{d.auteur && ` · ${d.auteur}`}</p>
                 </div>
                 <p className="num font-bold">{fcfa(d.montant)}</p>

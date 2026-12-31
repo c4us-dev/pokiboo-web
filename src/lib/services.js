@@ -92,6 +92,9 @@ export const produits = {
   /** Ajustement par identifiant (quantité négative = ajout), comme l'écran d'alertes mobile. */
   ajusterStock: (productId, deductQuantity) =>
     api('/product/update-stock', { method: 'POST', body: { productId, deductQuantity } }),
+  /** Perte (casse, périmé, vol…) : sort du stock et devient une dépense « Pertes ». */
+  perte: (productId, quantity, motif, note, userId) =>
+    api('/product/perte', { method: 'POST', body: { productId, quantity, motif, note, userId } }),
   enAlerte: async (id) => liste(await api(`/product/status/low-stock/${enc(id)}`)),
 };
 
