@@ -185,29 +185,26 @@ function Ligne({ icone: Icone, libelle, valeur, pastille }) {
 }
 
 /**
- * La personne change elle-même son nom, son e-mail et son numéro : ils valent dans tous ses business.
- * Le numéro et l'e-mail servent à se connecter : les changer demande son code PIN.
+ * La personne change elle-même son nom et son e-mail : ils valent dans tous ses business.
+ * L'e-mail sert aussi à se connecter : le changer demande son code PIN. Le numéro ne se change pas ici.
  */
 function MesInformations({ s, onFermer, onEnregistre }) {
   const [nom, setNom] = useState(s.nom || '');
-  const [telephone, setTelephone] = useState(s.telephone || '');
   const [email, setEmail] = useState(s.email || '');
   const [pin, setPin] = useState('');
   const [chargement, setChargement] = useState(false);
   const [erreur, setErreur] = useState('');
-  const sansEspaces = (t) => t.replace(/\s/g, '');
-  const identifiant = sansEspaces(telephone) !== sansEspaces(s.telephone || '') || email.trim() !== (s.email || '').trim();
+  const identifiant = email.trim() !== (s.email || '').trim();
 
   const valider = async (e) => {
     e.preventDefault();
     if (!nom.trim()) return setErreur('Indiquez votre nom.');
-    if (!sansEspaces(telephone)) return setErreur('Indiquez votre numéro de téléphone.');
-    if (identifiant && pin.length !== 4) return setErreur('Saisissez votre code PIN pour changer le numéro ou l\'e-mail.');
+    if (identifiant && pin.length !== 4) return setErreur('Saisissez votre code PIN pour changer l\'e-mail.');
     setChargement(true);
     setErreur('');
     try {
       onEnregistre(await comptes.mesInformations(s.id, {
-        userName: nom.trim(), userPhone: sansEspaces(telephone), userEmail: email.trim() || null, ...(identifiant ? { pin } : {}),
+        userName: nom.trim(), userEmail: email.trim() || null, ...(identifiant ? { pin } : {}),
       }));
     } catch (err) {
       setErreur(err.message);
@@ -227,17 +224,13 @@ function MesInformations({ s, onFermer, onEnregistre }) {
       <form id="form-mes-infos" onSubmit={valider} className="space-y-4">
         <Erreur message={erreur} />
         <Champ label="Nom"><Saisie autoFocus value={nom} maxLength={80} onChange={(e) => setNom(e.target.value)} /></Champ>
-        <Champ label="Numéro de téléphone" aide="C'est votre identifiant de connexion.">
-          <Saisie inputMode="tel" value={telephone} onChange={(e) => setTelephone(e.target.value.replace(/[^\d+\s]/g, ''))} />
-        </Champ>
         <Champ label="E-mail (facultatif)">
           <Saisie type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
         </Champ>
         {identifiant && (
           <div className="rounded-xl bg-amber-50 p-3">
             <p className="mb-2 text-sm text-amber-900">
-              Vous changez un identifiant de connexion. Confirmez avec votre code PIN.
-              {sansEspaces(telephone) !== sansEspaces(s.telephone || '') && <> Vous vous connecterez ensuite avec <b>{sansEspaces(telephone)}</b>.</>}
+              L'e-mail sert aussi à vous connecter. Confirmez avec votre code PIN.
             </p>
             <Champ label="Code PIN"><SaisiePin value={pin} onChange={(e) => setPin(e.target.value)} /></Champ>
           </div>
