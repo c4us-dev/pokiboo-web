@@ -93,8 +93,14 @@ export const vente = (o = {}) => {
     annuleePar: o.annuleeParNom || '',
     parQr: o.valideParQr === true,
     signalee: o.validationSignalee === true,
+    modifieePar: o.modifieeParNom || '',
+    modifications: Number(o.nombreModifications) || 0,
+    /** Argent que le client doit récupérer après une modification à la baisse. */
+    aRestituer: Number(o.montantARestituer) || 0,
+    restituePar: o.restitueParNom || '',
     date: o.orderDate || o.lastUpdated || '',
     lignes: (o.items || []).map((l) => ({
+      produitId: l.productId || '',
       nom: l.productName || 'Article',
       quantite: Number(l.quantity) || 0,
       prix: Number(l.unitPrice) || 0,
