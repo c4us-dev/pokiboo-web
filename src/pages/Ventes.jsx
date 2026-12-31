@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Banknote, ChevronLeft, ChevronRight, CloudCheck, CloudOff, Receipt, RefreshCw } from 'lucide-react';
-import { ventes as apiVentes } from '../lib/services';
-import { vente, STATUTS } from '../lib/modeles';
+import { Banknote, ChevronLeft, ChevronRight, CloudCheck, CloudOff, HandCoins, Info, Minus, Pencil, Plus, Receipt, RefreshCw, Trash2, Undo2 } from 'lucide-react';
+import { ventes as apiVentes, produits as apiProduits } from '../lib/services';
+import { vente, produit, STATUTS } from '../lib/modeles';
 import { useModesPaiement } from '../lib/modesPaiement';
 import { fcfa, dateHeure, isoJour } from '../lib/format';
 import { peut, session } from '../lib/session';
@@ -66,6 +66,15 @@ export default function Ventes({ biz }) {
   const annulable = (v) => v.statut !== 'CANCELLED'
     && (toutAnnuler || (v.vendeurId === moi && v.statut === 'PENDING' && v.paye === 0));
   const reglable = peut('CAISSE');
+  // Modification : le vendeur tant que sa commande n'est pas validée ; le caissier toujours,
+  // mais une commande validée seulement le jour de la vente (mêmes règles que le serveur)
+  const peutModifier = (v) => {
+    if (v.statut === 'CANCELLED') return false;
+    const nonValidee = v.statut === 'PENDING' && v.paye <= 0;
+    if (!nonValidee) return reglable && duJour(v);
+    return reglable || v.vendeurId === moi;
+  };
+  const [modification, setModification] = useState(null);
 
   /** Récupère seulement les ventes modifiées et les fusionne dans la liste. */
   const actualiser = async ({ silencieux } = {}) => {
@@ -194,14 +203,31 @@ export default function Ventes({ biz }) {
     }
   };
 
+  const restituer = async (v) => {
+    const ok = await confirmer({
+      titre: 'Argent rendu au client ?',
+      texte: `Confirmez que ${fcfa(v.aRestituer)} ont été rendus à ${v.client || 'au client'}.`,
+      action: 'Oui, rendu',
+    });
+    if (!ok) return;
+    try {
+      remplacer(await apiVentes.restituer(v.id, moi));
+      setDetail((d) => (d && d.id === v.id ? null : d));
+      notifier('Restitution enregistrée.');
+    } catch (e) {
+      notifier(e.message, 'erreur');
+    }
+  };
+
   const actions = (v, grand) => (
     <>
       {reglable && v.statut === 'PENDING' && (
-        <Bouton petit={!grand} className={grand ? 'flex-1' : ''} onClick={() => setReglement(v)}>
+        <Bouton petit={!grand} className={grand ? 'w-full' : ''} onClick={() => setReglement(v)}>
           <Banknote size={16} /> {grand ? `Encaisser ${fcfa(v.credit)}` : 'Encaisser'}
         </Bouton>
       )}
       <Bouton petit variante="secondaire" onClick={() => setDetail(v)}>Détail</Bouton>
+      {peutModifier(v) && <Bouton petit variante="secondaire" onClick={() => setModification(v)}><Pencil size={14} /> Modifier</Bouton>}
       <Bouton petit variante="secondaire" onClick={() => setRecu(v)}>Reçu</Bouton>
       {annulable(v) && <Bouton petit variante="fantome" className="text-red-700" onClick={() => annuler(v)}>Annuler</Bouton>}
     </>
@@ -212,6 +238,14 @@ export default function Ventes({ biz }) {
       {v.ristourne > 0 && v.statut !== 'CANCELLED' && <p className="text-xs text-emerald-700">Ristourne {fcfa(v.ristourne)}</p>}
       {v.encaissePar && <p className="text-xs text-muted">Encaissée par {v.encaissePar}{v.parQr ? ' (QR)' : ''}</p>}
       {v.annuleePar && <p className="text-xs text-red-700">Annulée par {v.annuleePar}</p>}
+      {v.modifieePar && <p className="text-xs text-blue-700">Modifiée par {v.modifieePar}{v.modifications > 1 ? ` (${v.modifications} fois)` : ''}</p>}
+      {v.statut === 'PENDING' && v.paye > 0 && (
+        <Bandeau ton="attention" titre="À récupérer chez le client" montant={v.credit} detail={`Déjà payé ${fcfa(v.paye)}`} />
+      )}
+      {v.aRestituer > 0 && v.statut !== 'CANCELLED' && (
+        <Bandeau ton="danger" titre="À restituer au client" montant={v.aRestituer} detail="Commande modifiée à la baisse"
+          action={reglable && <Bouton petit variante="secondaire" onClick={(e) => { e.stopPropagation(); restituer(v); }}><HandCoins size={14} /> Rendu</Bouton>} />
+      )}
       {v.signalee && <p className="text-xs font-semibold text-red-700">Code QR refusé : à vérifier</p>}
     </>
   );
@@ -295,7 +329,6 @@ export default function Ventes({ biz }) {
                       </div>
                     </div>
                     <p className="mt-1.5 truncate text-sm text-ink/80">{resume(v)}</p>
-                    {v.statut === 'PENDING' && v.paye > 0 && <p className="text-xs font-semibold text-amber-700">Déjà payé {fcfa(v.paye)} · reste {fcfa(v.credit)}</p>}
                     {infos(v)}
                   </button>
                   <div className="mt-2.5 flex flex-wrap gap-1.5">{actions(v, true)}</div>
@@ -338,8 +371,8 @@ export default function Ventes({ biz }) {
                         {v.credit > 0 && <p className="text-xs font-medium text-amber-700">Reste {fcfa(v.credit)}</p>}
                       </td>
                       <td className="px-4 py-3"><Pastille ton={STATUTS[v.statut]?.ton}>{STATUTS[v.statut]?.libelle || v.statut}</Pastille></td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex justify-end gap-1.5">{actions(v, false)}</div>
+                      <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                        <div className="ml-auto flex max-w-56 flex-wrap justify-end gap-1.5">{actions(v, false)}</div>
                       </td>
                     </tr>
                   ))}
@@ -356,14 +389,44 @@ export default function Ventes({ biz }) {
         sousTitre={detail ? [detail.client || 'Client de passage', detail.telephone, dateHeure(detail.date)].filter(Boolean).join(' · ') : ''}
         pied={detail && <>
           <Bouton variante="secondaire" onClick={() => setDetail(null)}>Fermer</Bouton>
+          {peutModifier(detail) && <Bouton variante="secondaire" onClick={() => { setModification(detail); setDetail(null); }}><Pencil size={15} /> Modifier</Bouton>}
           {reglable && detail.statut === 'PENDING' && <Bouton onClick={() => { setReglement(detail); setDetail(null); }}>Encaisser {fcfa(detail.credit)}</Bouton>}
         </>}>
-        {detail && <DetailArticles vente={detail} />}
+        {detail && <div className="space-y-2"><DetailArticles vente={detail} />{infos(detail)}
+          {detail.restituePar && <p className="text-xs text-muted">Argent rendu par {detail.restituePar}</p>}</div>}
       </Fenetre>
       <Reglement biz={biz} vente={reglement} onFermer={() => setReglement(null)} onRegle={(brut) => { remplacer(brut); setReglement(null); notifier('Règlement enregistré.'); }} />
+      {modification && (
+        <ModifierVente biz={biz} vente={modification} caissier={reglable} confirmer={confirmer} onFermer={() => setModification(null)}
+          onModifiee={(brut) => { remplacer(brut); setModification(null); notifier('Commande modifiée.'); }} />
+      )}
       <Recu vente={recu} biz={biz} onFermer={() => setRecu(null)} />
       {fenetreConfirmation}
     </>
+  );
+}
+
+/** Vente du jour (date de la vente, heure locale). */
+const duJour = (v) => {
+  const d = new Date(v.date);
+  return !Number.isNaN(d.getTime()) && isoJour(d) === isoJour();
+};
+
+const BANDEAUX = {
+  attention: 'border-amber-300 bg-amber-50 text-amber-800',
+  danger: 'border-red-300 bg-red-50 text-red-800',
+};
+/** Somme d'argent à récupérer ou à rendre, bien visible sur la commande. */
+function Bandeau({ ton, titre, montant, detail, action }) {
+  return (
+    <div className={`mt-1.5 flex items-center gap-3 rounded-lg border px-3 py-2 ${BANDEAUX[ton]}`}>
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-semibold">{titre}</p>
+        <p className="num text-base font-extrabold">{fcfa(montant)}</p>
+        {detail && <p className="text-xs opacity-80">{detail}</p>}
+      </div>
+      {action}
+    </div>
   );
 }
 
@@ -551,5 +614,159 @@ function DetailArticles({ vente: v }) {
         <p className="flex justify-between text-amber-700"><span>Reste à payer</span><span className="num">{fcfa(v.credit)}</span></p>
       </div>
     </div>
+  );
+}
+
+const cleLigne = (id, nom) => (id ? `id:${id}` : `nom:${String(nom).trim().toLowerCase()}`);
+
+/** Argent à récupérer chez le client et à lui rendre, calculé comme le serveur. */
+function ecarts(total, paye, dejaARendre) {
+  if (total >= paye) {
+    const manque = total - paye;
+    const compense = Math.min(manque, dejaARendre);
+    return { aRecuperer: manque - compense, aRendre: dejaARendre - compense };
+  }
+  return { aRecuperer: 0, aRendre: dejaARendre + paye - total };
+}
+
+/** Modifier les articles d'une commande : quantités, retrait, ajout depuis le catalogue. */
+function ModifierVente({ biz, vente: v, caissier, confirmer, onFermer, onModifiee }) {
+  const [lignes, setLignes] = useState(() => {
+    const parCle = new Map();
+    for (const l of v.lignes) {
+      const cle = cleLigne(l.produitId, l.nom);
+      const x = parCle.get(cle);
+      if (x) { x.quantite += l.quantite; x.avant += l.quantite; } else {
+        parCle.set(cle, { cle, produitId: l.produitId, nom: l.nom, prix: l.prix, quantite: l.quantite, avant: l.quantite });
+      }
+    }
+    return [...parCle.values()];
+  });
+  const { donnees: catalogue } = useDonnees(async () => (await apiProduits.duBusiness(biz.id)).map(produit).filter((p) => p.actif), [biz.id]);
+  const [ajout, setAjout] = useState(false);
+  const [q, setQ] = useState('');
+  const [chargement, setChargement] = useState(false);
+  const [erreur, setErreur] = useState('');
+
+  const quantite = (cle, n) => setLignes((l) => l.map((x) => (x.cle === cle ? { ...x, quantite: Math.max(0, n) } : x)));
+  const ajouter = (p) => {
+    const cle = cleLigne(p.id, p.nom);
+    setLignes((l) => (l.some((x) => x.cle === cle)
+      ? l.map((x) => (x.cle === cle ? { ...x, quantite: x.quantite + 1 } : x))
+      : [...l, { cle, produitId: p.id, nom: p.nom, prix: p.prix, quantite: 1, avant: 0 }]));
+    setAjout(false);
+    setQ('');
+  };
+
+  const total = lignes.reduce((s, l) => s + l.quantite * l.prix, 0);
+  const { aRecuperer, aRendre } = ecarts(total, v.paye, v.aRestituer);
+  const change = lignes.some((l) => l.quantite !== l.avant);
+  const vide = lignes.every((l) => l.quantite === 0);
+  const validee = !(v.statut === 'PENDING' && v.paye <= 0);
+  const choix = (catalogue || []).filter((p) => !q.trim() || p.nom.toLowerCase().includes(q.trim().toLowerCase()));
+
+  const enregistrer = async () => {
+    if (vide) return setErreur('Une commande garde au moins un article : annulez-la plutôt.');
+    if (aRendre > v.aRestituer) {
+      const ok = await confirmer({
+        titre: 'Argent à rendre au client',
+        texte: `Le client a déjà payé ${fcfa(v.paye)}. Après la modification, il faudra lui rendre ${fcfa(aRendre)}.`,
+        action: 'Modifier la commande',
+      });
+      if (!ok) return;
+    }
+    setChargement(true);
+    setErreur('');
+    try {
+      const items = lignes.filter((l) => l.quantite > 0)
+        .map((l) => ({ productId: l.produitId || null, productName: l.nom, quantity: l.quantite, unitPrice: l.prix }));
+      onModifiee(await apiVentes.modifier(v.id, session.get()?.id, items));
+    } catch (e) {
+      setErreur(e.message);
+    } finally {
+      setChargement(false);
+    }
+  };
+
+  const bouton = 'inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-white text-ink hover:bg-canvas disabled:opacity-30';
+  return (
+    <Fenetre ouverte onFermer={onFermer} titre="Modifier la commande" large
+      sousTitre={[v.client || 'Client de passage', dateHeure(v.date)].filter(Boolean).join(' · ')}
+      pied={<>
+        <Bouton variante="secondaire" onClick={onFermer}>Retour</Bouton>
+        <Bouton onClick={enregistrer} chargement={chargement} disabled={!change || vide}>Enregistrer</Bouton>
+      </>}>
+      <div className="space-y-4">
+        <Erreur message={erreur} />
+        {validee && caissier && (
+          <p className="flex items-start gap-2 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-800">
+            <Info size={15} className="mt-0.5 shrink-0" />
+            Commande déjà validée : le total et l&apos;argent à récupérer ou à rendre sont recalculés. Modifiable aujourd&apos;hui seulement.
+          </p>
+        )}
+        <ul className="divide-y divide-line rounded-xl border border-line text-sm">
+          {lignes.map((l) => {
+            const retiree = l.quantite === 0;
+            return (
+              <li key={l.cle} className={`flex flex-wrap items-center gap-3 px-3 py-2 ${retiree ? 'bg-canvas/60' : ''}`}>
+                <div className="min-w-0 flex-1">
+                  <p className={`truncate font-medium ${retiree ? 'text-muted line-through' : ''}`}>{l.nom}</p>
+                  <p className="text-xs text-muted">
+                    {fcfa(l.prix)} · {l.avant === 0 ? <span className="font-semibold text-emerald-700">Nouvel article</span> : `Avant : ${l.avant}`}
+                  </p>
+                </div>
+                {retiree ? (
+                  <Bouton petit variante="secondaire" onClick={() => quantite(l.cle, l.avant || 1)}><Undo2 size={14} /> Remettre</Bouton>
+                ) : (
+                  <div className="flex items-center gap-1.5">
+                    <button type="button" className={`${bouton} ${l.quantite === 1 ? 'text-red-700' : ''}`} onClick={() => quantite(l.cle, l.quantite - 1)}
+                      aria-label={l.quantite === 1 ? 'Retirer' : 'Diminuer'}>{l.quantite === 1 ? <Trash2 size={15} /> : <Minus size={15} />}</button>
+                    <span className="num w-8 text-center font-bold">{l.quantite}</span>
+                    <button type="button" className={bouton} onClick={() => quantite(l.cle, l.quantite + 1)} aria-label="Augmenter"><Plus size={15} /></button>
+                  </div>
+                )}
+                <span className="num w-24 shrink-0 text-right font-semibold">{fcfa(l.quantite * l.prix)}</span>
+              </li>
+            );
+          })}
+        </ul>
+
+        {ajout ? (
+          <div className="rounded-xl border border-line">
+            <div className="flex items-center gap-2 border-b border-line p-2">
+              <Recherche valeur={q} onChange={setQ} placeholder="Chercher un produit…" className="flex-1" />
+              <Bouton petit variante="fantome" onClick={() => { setAjout(false); setQ(''); }}>Fermer</Bouton>
+            </div>
+            <ul className="max-h-64 divide-y divide-line overflow-y-auto text-sm">
+              {!catalogue && <li className="px-3 py-2 text-muted">Chargement…</li>}
+              {catalogue && choix.length === 0 && <li className="px-3 py-2 text-muted">Aucun produit</li>}
+              {choix.map((p) => (
+                <li key={p.id}>
+                  <button type="button" onClick={() => ajouter(p)} className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-canvas">
+                    <span className="min-w-0 flex-1 truncate font-medium">{p.nom}</span>
+                    <span className={`text-xs ${p.stock <= 0 ? 'text-red-700' : 'text-muted'}`}>Stock {p.stock}</span>
+                    <span className="num w-24 text-right font-semibold">{fcfa(p.prix)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : (
+          <Bouton variante="secondaire" onClick={() => setAjout(true)}><Plus size={15} /> Ajouter un article</Bouton>
+        )}
+
+        <div className="space-y-1 rounded-xl bg-canvas px-3 py-2 text-sm">
+          <p className="flex justify-between text-muted"><span>Avant</span><span className="num">{fcfa(v.total)}</span></p>
+          <p className="flex justify-between font-bold"><span>Nouveau total</span><span className="num">{fcfa(total)}</span></p>
+          {v.paye > 0 && <p className="flex justify-between text-muted"><span>Déjà payé</span><span className="num">{fcfa(v.paye)}</span></p>}
+          {v.paye > 0 && aRecuperer > 0 && (
+            <p className="flex justify-between font-semibold text-amber-700"><span>À récupérer chez le client</span><span className="num">{fcfa(aRecuperer)}</span></p>
+          )}
+          {aRendre > 0 && (
+            <p className="flex justify-between font-semibold text-red-700"><span>À restituer au client</span><span className="num">{fcfa(aRendre)}</span></p>
+          )}
+        </div>
+      </div>
+    </Fenetre>
   );
 }

@@ -105,6 +105,10 @@ export const ventes = {
   annuler: (id, userId) => api(`/command/${enc(id)}/cancel`, { method: 'PUT', body: { userId } }),
   regler: (id, amountPaid, paymentMethod, userId) =>
     api(`/command/settle/${enc(id)}`, { method: 'PUT', body: { amountPaid, paymentMethod, userId } }),
+  /** Remplace les articles : le serveur recalcule le total, le stock et l'argent à récupérer ou à rendre. */
+  modifier: (id, userId, items) => api(`/command/${enc(id)}/modifier`, { method: 'PUT', body: { userId, items } }),
+  /** Le caissier confirme avoir rendu l'argent au client. */
+  restituer: (id, userId) => api(`/command/${enc(id)}/restitue`, { method: 'PUT', body: { userId } }),
 };
 
 // ------------------------------------------------------------------ tableau de bord et dépenses
