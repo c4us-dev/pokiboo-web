@@ -9,7 +9,7 @@ import { EnTete } from '../ui/Coque';
 import { useToast } from '../ui/toast';
 import { useHorsLigne } from '../lib/connexion';
 import Recu from '../ui/Recu';
-import { Bouton, Carte, ChargementListe, Champ, Erreur, Fenetre, Liste, Pastille, Recherche, Saisie, Vide, useConfirmation, useDonnees } from '../ui/kit';
+import { Bouton, Carte, ChargementListe, Champ, Erreur, Fenetre, Liste, Pastille, Recherche, Saisie, Vide, Vignette, useConfirmation, useDonnees } from '../ui/kit';
 
 const PERIODES = { jour: "Aujourd'hui", date: 'Choisir une date…', '7j': '7 jours', '30j': '30 jours', tout: 'Tout' };
 const PAR_PAGE = [20, 50, 100];
@@ -684,8 +684,6 @@ function ModifierVente({ biz, vente: v, caissier, confirmer, onFermer, onModifie
     setLignes((l) => (l.some((x) => x.cle === cle)
       ? l.map((x) => (x.cle === cle ? { ...x, quantite: x.quantite + 1 } : x))
       : [...l, { cle, produitId: p.id, nom: p.nom, prix: p.prix, quantite: 1, avant: 0 }]));
-    setAjout(false);
-    setQ('');
   };
 
   const total = lignes.reduce((s, l) => s + l.quantite * l.prix, 0);
@@ -693,6 +691,13 @@ function ModifierVente({ biz, vente: v, caissier, confirmer, onFermer, onModifie
   const change = lignes.some((l) => l.quantite !== l.avant);
   const vide = lignes.every((l) => l.quantite === 0);
   const validee = !(v.statut === 'PENDING' && v.paye <= 0);
+  // Photo d'une ligne : retrouvée dans le catalogue par identifiant, sinon par nom
+  const photos = useMemo(() => {
+    const m = new Map();
+    for (const p of catalogue || []) { m.set(cleLigne(p.id, p.nom), p.photo); m.set(cleLigne('', p.nom), p.photo); }
+    return m;
+  }, [catalogue]);
+  const photoDe = (l) => photos.get(l.cle) || photos.get(cleLigne('', l.nom)) || '';
   const choix = (catalogue || []).filter((p) => !q.trim() || p.nom.toLowerCase().includes(q.trim().toLowerCase()));
 
   const enregistrer = async () => {
@@ -739,6 +744,7 @@ function ModifierVente({ biz, vente: v, caissier, confirmer, onFermer, onModifie
             const retiree = l.quantite === 0;
             return (
               <li key={l.cle} className={`flex flex-wrap items-center gap-3 px-3 py-2 ${retiree ? 'bg-canvas/60' : ''}`}>
+                <Vignette src={photoDe(l)} alt="" className={`h-11 w-11 ${retiree ? 'opacity-40 grayscale' : ''}`} taille={18} />
                 <div className="min-w-0 flex-1">
                   <p className={`truncate font-medium ${retiree ? 'text-muted line-through' : ''}`}>{l.nom}</p>
                   <p className="text-xs text-muted">
@@ -767,18 +773,26 @@ function ModifierVente({ biz, vente: v, caissier, confirmer, onFermer, onModifie
               <Recherche valeur={q} onChange={setQ} placeholder="Chercher un produit…" className="flex-1" />
               <Bouton petit variante="fantome" onClick={() => { setAjout(false); setQ(''); }}>Fermer</Bouton>
             </div>
-            <ul className="max-h-64 divide-y divide-line overflow-y-auto text-sm">
-              {!catalogue && <li className="px-3 py-2 text-muted">Chargement…</li>}
-              {catalogue && choix.length === 0 && <li className="px-3 py-2 text-muted">Aucun produit</li>}
-              {choix.map((p) => (
-                <li key={p.id}>
-                  <button type="button" onClick={() => ajouter(p)} className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-canvas">
-                    <span className="min-w-0 flex-1 truncate font-medium">{p.nom}</span>
-                    <span className={`text-xs ${p.stock <= 0 ? 'text-red-700' : 'text-muted'}`}>Stock {p.stock}</span>
-                    <span className="num w-24 text-right font-semibold">{fcfa(p.prix)}</span>
-                  </button>
-                </li>
-              ))}
+            {!catalogue && <p className="px-3 py-3 text-sm text-muted">Chargement…</p>}
+            {catalogue && choix.length === 0 && <p className="px-3 py-3 text-sm text-muted">Aucun produit</p>}
+            <ul className="grid max-h-72 grid-cols-3 gap-2 overflow-y-auto p-2 sm:grid-cols-4">
+              {choix.map((p) => {
+                const dans = lignes.find((x) => x.cle === cleLigne(p.id, p.nom))?.quantite || 0;
+                return (
+                  <li key={p.id}>
+                    <button type="button" onClick={() => ajouter(p)}
+                      className="relative flex w-full flex-col overflow-hidden rounded-xl border border-line bg-white text-left transition hover:border-brand hover:shadow-sm">
+                      <Vignette src={p.photo} alt="" className="h-20 w-full rounded-none" taille={22} sizes="160px" />
+                      {dans > 0 && <span className="num absolute right-1.5 top-1.5 rounded-full bg-brand px-2 py-0.5 text-xs font-bold text-white">{dans}</span>}
+                      <span className="block truncate px-2 pt-1.5 text-xs font-semibold">{p.nom}</span>
+                      <span className="flex items-center justify-between gap-1 px-2 pb-2 pt-0.5">
+                        <span className="num text-xs font-bold">{fcfa(p.prix)}</span>
+                        <span className={`text-xs ${p.stock <= 0 ? 'font-semibold text-red-700' : 'text-muted'}`}>Stock {p.stock}</span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         ) : (
