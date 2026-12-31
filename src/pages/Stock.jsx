@@ -1,13 +1,15 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, PackagePlus, ScanBarcode } from 'lucide-react';
+import { AlertTriangle, PackageMinus, PackagePlus, ScanBarcode } from 'lucide-react';
 import { produits as apiProduits } from '../lib/services';
 import { produit } from '../lib/modeles';
 import { fcfa, lireNombre, nombre } from '../lib/format';
-import { peut } from '../lib/session';
+import { peut, session } from '../lib/session';
 import { EnTete } from '../ui/Coque';
 import { useToast } from '../ui/toast';
 import { Indicateur } from './Ventes';
 import { Bouton, Carte, Chargement, Champ, Erreur, Fenetre, Pastille, Recherche, Saisie, Vide, Vignette, useDonnees } from '../ui/kit';
+
+const MOTIFS = ['Casse', 'Périmé', 'Vol / manquant', 'Abîmé', 'Autre'];
 
 const niveau = (p) => (p.stock <= 0 ? 'rupture' : p.seuil > 0 && p.stock <= p.seuil ? 'bas' : 'ok');
 
@@ -21,6 +23,7 @@ export default function Stock({ biz }) {
   const [q, setQ] = useState('');
   const [entree, setEntree] = useState(null);
   const [scan, setScan] = useState(false);
+  const [perte, setPerte] = useState(null);
   const gestion = peut('STOCK');
 
   const tous = donnees || [];
@@ -80,7 +83,13 @@ export default function Stock({ biz }) {
                     <p className={`num text-lg font-extrabold ${n === 'rupture' ? 'text-red-700' : n === 'bas' ? 'text-amber-700' : ''}`}>{nombre(p.stock)}</p>
                     {n === 'rupture' ? <Pastille ton="danger"><AlertTriangle size={12} />Rupture</Pastille> : n === 'bas' ? <Pastille ton="attention">Stock bas</Pastille> : <Pastille ton="ok">OK</Pastille>}
                   </div>
-                  {gestion && <Bouton variante="secondaire" petit icone={PackagePlus} onClick={() => setEntree(p)}>Entrée</Bouton>}
+                  {gestion && (
+                    <div className="flex gap-1.5">
+                      <Bouton variante="secondaire" petit icone={PackagePlus} onClick={() => setEntree(p)}>Entrée</Bouton>
+                      <Bouton variante="secondaire" petit icone={PackageMinus} className="text-red-700" onClick={() => setPerte(p)} disabled={p.stock <= 0}
+                        title={p.stock <= 0 ? 'Stock vide' : 'Casse, périmé, vol…'}>Perte</Bouton>
+                    </div>
+                  )}
                 </li>
               );
             })}
@@ -89,6 +98,12 @@ export default function Stock({ biz }) {
       </Carte>
 
       <EntreeStock produit={entree} onFermer={() => setEntree(null)} onAjoute={(q2) => { notifier(`${q2} unité(s) ajoutée(s) au stock de « ${entree.nom} ».`); ajoute(entree.id, q2); }} />
+      <PerteStock produit={perte} onFermer={() => setPerte(null)}
+        onEnregistree={(q2, montant) => {
+          notifier(`Perte enregistrée : ${q2} × ${perte.nom} (${fcfa(montant)} en dépense).`);
+          ajoute(perte.id, -q2);
+          setPerte(null);
+        }} />
       <EntreeParCode ouverte={scan} biz={biz} produits={tous} onFermer={() => setScan(false)} onAjoute={(p, q2) => { notifier(`+${q2} · ${p.nom}`); ajoute(p.id, q2); setScan(true); }} />
     </>
   );
@@ -172,6 +187,68 @@ function EntreeParCode({ ouverte, biz, produits, onFermer, onAjoute }) {
         </div>
         {trouve && <p className="rounded-xl bg-canvas px-3 py-2 text-sm"><b>{trouve.nom}</b> · stock actuel {nombre(trouve.stock)}</p>}
         <Bouton type="submit" chargement={chargement} className="w-full">Ajouter</Bouton>
+      </form>
+    </Fenetre>
+  );
+}
+
+/** Perte de stock : la quantité sort du stock et sa valeur (prix d'achat, sinon de vente) devient une dépense. */
+function PerteStock({ produit: p, onFermer, onEnregistree }) {
+  const [quantite, setQuantite] = useState('');
+  const [motif, setMotif] = useState(MOTIFS[0]);
+  const [note, setNote] = useState('');
+  const [chargement, setChargement] = useState(false);
+  const [erreur, setErreur] = useState('');
+  if (!p) return null;
+  const q = lireNombre(quantite) || 0;
+  const prix = p.prixAchat || p.prix;
+  const montant = Math.round(q * prix);
+
+  const fermer = () => { setQuantite(''); setNote(''); setMotif(MOTIFS[0]); setErreur(''); onFermer(); };
+  const valider = async (e) => {
+    e.preventDefault();
+    if (q <= 0) return setErreur('Indiquez la quantité perdue.');
+    if (q > p.stock) return setErreur(`La perte dépasse le stock actuel (${nombre(p.stock)}).`);
+    setChargement(true);
+    setErreur('');
+    try {
+      const d = await apiProduits.perte(p.id, q, motif, note.trim(), session.get()?.id);
+      setQuantite(''); setNote(''); setMotif(MOTIFS[0]);
+      onEnregistree(q, Number(d?.amount) || montant);
+    } catch (err) {
+      setErreur(err.message);
+    } finally {
+      setChargement(false);
+    }
+  };
+
+  return (
+    <Fenetre ouverte onFermer={fermer} titre="Enregistrer une perte" sousTitre={`${p.nom} · stock actuel ${nombre(p.stock)}`}
+      pied={<>
+        <Bouton variante="secondaire" onClick={fermer}>Annuler</Bouton>
+        <Bouton type="submit" form="form-perte" variante="danger" chargement={chargement}>Enregistrer la perte</Bouton>
+      </>}>
+      <form id="form-perte" onSubmit={valider} className="space-y-4">
+        <Erreur message={erreur} />
+        <fieldset>
+          <legend className="mb-1.5 block text-sm font-semibold text-ink">Motif</legend>
+          <div className="flex flex-wrap gap-1.5">
+            {MOTIFS.map((m) => (
+              <button key={m} type="button" onClick={() => setMotif(m)} aria-pressed={motif === m}
+                className={`rounded-full border px-3 py-1.5 text-sm font-medium ${motif === m ? 'border-ink bg-ink text-white' : 'border-line text-ink hover:bg-canvas'}`}>{m}</button>
+            ))}
+          </div>
+        </fieldset>
+        <Champ label="Quantité perdue" aide={q > 0 ? `Stock après la perte : ${nombre(Math.max(0, p.stock - q))}` : ''}>
+          <Saisie autoFocus inputMode="decimal" value={quantite} onChange={(e) => setQuantite(e.target.value.replace(/[^\d,.]/g, ''))} />
+        </Champ>
+        <Champ label="Précision (facultatif)">
+          <Saisie value={note} maxLength={120} placeholder="Ex. caisse tombée à la livraison" onChange={(e) => setNote(e.target.value)} />
+        </Champ>
+        <div className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800">
+          <p className="flex justify-between font-semibold"><span>Ajouté aux dépenses</span><span className="num">{fcfa(montant)}</span></p>
+          <p className="text-xs opacity-80">{nombre(q)} × {fcfa(prix)} {p.prixAchat ? "(prix d'achat)" : "(prix de vente : pas de prix d'achat)"}</p>
+        </div>
       </form>
     </Fenetre>
   );
