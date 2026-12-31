@@ -1,12 +1,12 @@
 import { alleger } from '../lib/images';
 import { useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { Banknote, Camera, HandCoins, Loader2, LogOut, Phone, Printer, QrCode, RefreshCw, Trash2, Wallet } from 'lucide-react';
+import { Banknote, Camera, HandCoins, Loader2, LogOut, Mail, Pencil, Phone, Printer, QrCode, RefreshCw, Trash2, Wallet } from 'lucide-react';
 import { comptes, monMois, paie } from '../lib/services';
 import { dateHeure, fcfa, isoMois, moisLong } from '../lib/format';
 import { peut, session } from '../lib/session';
 import { EnTete, deconnecter } from '../ui/Coque';
-import { Avatar, Bouton, Carte, Chargement, Erreur, Fenetre, Saisie, useDonnees } from '../ui/kit';
+import { Avatar, Bouton, Carte, Chargement, Champ, Erreur, Fenetre, Saisie, SaisiePin, useDonnees } from '../ui/kit';
 import { useToast } from '../ui/toast';
 
 /** Profil de l'utilisateur connecté : qui il est, et ce qui lui revient ce mois-ci (salaire de base + ristourne). */
@@ -19,6 +19,7 @@ export default function MonProfil() {
   const encaisse = peut('CAISSE');
   const [codeQr, setCodeQr] = useState('');
   const [qrOuvert, setQrOuvert] = useState(false);
+  const [edition, setEdition] = useState(false);
 
   useEffect(() => {
     if (!encaisse || !s.id) return;
@@ -57,6 +58,13 @@ export default function MonProfil() {
 
   return (
     <>
+      {edition && <MesInformations s={s} onFermer={() => setEdition(false)}
+        onEnregistre={(u) => {
+          session.maj({ nom: u.userName || '', telephone: u.userPhone || '', email: u.userEmail || '' });
+          setS(session.get());
+          setEdition(false);
+          notifier('Vos informations sont enregistrées.');
+        }} />}
       <Fenetre ouverte={qrOuvert} onFermer={() => setQrOuvert(false)} titre="Mon code QR de validation"
         sousTitre="Le vendeur le scanne avec l'app mobile pour faire passer sa commande à « réglée », même sans connexion."
         pied={<>
@@ -93,6 +101,12 @@ export default function MonProfil() {
           </div>
           <ul className="divide-y divide-line text-sm">
             {s.telephone && <li className="flex items-center gap-3 px-5 py-3"><Phone size={18} className="text-muted" /> {s.telephone}</li>}
+            {s.email && <li className="flex items-center gap-3 px-5 py-3"><Mail size={18} className="text-muted" /> <span className="truncate">{s.email}</span></li>}
+            <li>
+              <button type="button" onClick={() => setEdition(true)} className="flex w-full items-center gap-3 px-5 py-3 text-left hover:bg-canvas">
+                <Pencil size={18} className="text-muted" /> Modifier mes informations
+              </button>
+            </li>
             <li>
               <button type="button" onClick={() => entree.current?.click()} disabled={envoi} className="flex w-full items-center gap-3 px-5 py-3 text-left hover:bg-canvas">
                 <Camera size={18} className="text-muted" /> {s.photo ? 'Changer ma photo' : 'Ajouter une photo'}
@@ -167,5 +181,68 @@ function Ligne({ icone: Icone, libelle, valeur, pastille }) {
       <span className="flex-1">{libelle}</span>
       <span className={`num font-semibold ${pastille ? `rounded-full px-3 py-0.5 ${pastille}` : ''}`}>{valeur}</span>
     </li>
+  );
+}
+
+/**
+ * La personne change elle-même son nom, son e-mail et son numéro : ils valent dans tous ses business.
+ * Le numéro et l'e-mail servent à se connecter : les changer demande son code PIN.
+ */
+function MesInformations({ s, onFermer, onEnregistre }) {
+  const [nom, setNom] = useState(s.nom || '');
+  const [telephone, setTelephone] = useState(s.telephone || '');
+  const [email, setEmail] = useState(s.email || '');
+  const [pin, setPin] = useState('');
+  const [chargement, setChargement] = useState(false);
+  const [erreur, setErreur] = useState('');
+  const sansEspaces = (t) => t.replace(/\s/g, '');
+  const identifiant = sansEspaces(telephone) !== sansEspaces(s.telephone || '') || email.trim() !== (s.email || '').trim();
+
+  const valider = async (e) => {
+    e.preventDefault();
+    if (!nom.trim()) return setErreur('Indiquez votre nom.');
+    if (!sansEspaces(telephone)) return setErreur('Indiquez votre numéro de téléphone.');
+    if (identifiant && pin.length !== 4) return setErreur('Saisissez votre code PIN pour changer le numéro ou l\'e-mail.');
+    setChargement(true);
+    setErreur('');
+    try {
+      onEnregistre(await comptes.mesInformations(s.id, {
+        userName: nom.trim(), userPhone: sansEspaces(telephone), userEmail: email.trim() || null, ...(identifiant ? { pin } : {}),
+      }));
+    } catch (err) {
+      setErreur(err.message);
+      setPin('');
+    } finally {
+      setChargement(false);
+    }
+  };
+
+  return (
+    <Fenetre ouverte onFermer={onFermer} titre="Modifier mes informations"
+      sousTitre="Elles s'appliquent à tous vos business."
+      pied={<>
+        <Bouton variante="secondaire" onClick={onFermer}>Annuler</Bouton>
+        <Bouton type="submit" form="form-mes-infos" chargement={chargement}>Enregistrer</Bouton>
+      </>}>
+      <form id="form-mes-infos" onSubmit={valider} className="space-y-4">
+        <Erreur message={erreur} />
+        <Champ label="Nom"><Saisie autoFocus value={nom} maxLength={80} onChange={(e) => setNom(e.target.value)} /></Champ>
+        <Champ label="Numéro de téléphone" aide="C'est votre identifiant de connexion.">
+          <Saisie inputMode="tel" value={telephone} onChange={(e) => setTelephone(e.target.value.replace(/[^\d+\s]/g, ''))} />
+        </Champ>
+        <Champ label="E-mail (facultatif)">
+          <Saisie type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        </Champ>
+        {identifiant && (
+          <div className="rounded-xl bg-amber-50 p-3">
+            <p className="mb-2 text-sm text-amber-900">
+              Vous changez un identifiant de connexion. Confirmez avec votre code PIN.
+              {sansEspaces(telephone) !== sansEspaces(s.telephone || '') && <> Vous vous connecterez ensuite avec <b>{sansEspaces(telephone)}</b>.</>}
+            </p>
+            <Champ label="Code PIN"><SaisiePin value={pin} onChange={(e) => setPin(e.target.value)} /></Champ>
+          </div>
+        )}
+      </form>
+    </Fenetre>
   );
 }
